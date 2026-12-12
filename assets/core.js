@@ -301,6 +301,11 @@ window.BR = window.BR || {};
     { from: '2027-02-05', to: '2027-02-07', pts: 4, why: 'Lunar New Year weekend' },
     { from: '2027-02-12', to: '2027-02-14', pts: 6, why: "Valentine's weekend" },
   ];
+  // room size and run length decide how much "one date only" or a weekend really means
+  const BIG_V = /sphere|t-mobile arena|allegiant stadium|mgm grand garden|michelob ultra arena|thomas & mack|orleans arena|colosseum|dolby live|bleaulive|ph live|encore theater|venetian theatre|resorts world theat|theat(er|re) at resorts world|pearl concert|smith center|reynolds hall|theater at virgin|festival grounds|motor speedway|las vegas ballpark/i;
+  const SMALL_V = /comedy club|comedy caf|comedy cellar|laugh factory|wiseguys|delirious|improv\b|house of tape|magicians room|showlounge|alexis park|pegasus|athena|modern showroom|copa room|dragon room|\bv[1-4]? theater|saxe theater|atrium showroom|thunderland|backstage bar|billiards|swan dive|grey witch|substance|usual place|railhead|bel-aire|llama lot|taqueria|tiki|\bbar\b|\bpub\b|tavern|lounge|brewery|beer park|ahern|silver sevens|copa|notoriety/i;
+  const MINOR_RX = /\bwhl\b|vanguards|silver knights|aviators|lights fc|\bunlv\b|g league|high school|junior/i;
+  const TRADE_RX = /\bces\b|convention|trade show|\bexpo\b|conference|summit|market week/i;
   function score(o, cnt) {
     let s = CAT_BASE[o.cat] != null ? CAT_BASE[o.cat] : 8;
     const why = [], add = (p, w) => { s += p; if (w) why.push(w); };
@@ -309,10 +314,10 @@ window.BR = window.BR || {};
     if (o.top) add(14, o.gid ? 'On the desk show guide' : 'Top-tier act or event');
     if (o.major) add(8, 'Major headliner or venue');
     if (o.prop === 'Sphere') add(8, 'Sphere shows sell quickly');
-    const n = cnt[o.k] || 1;
-    if (!o.ongoing && n <= 2) add(16, n === 1 ? 'One date only' : 'Only two dates');
-    else if (!o.ongoing && n <= 6) add(8, 'Limited run: ' + n + ' dates');
-    else if (n >= 40) add(-6, 'Plays most nights');
+    const n = cnt[o.k] || 1, vv = (o.v || '') + ' ' + (o.prop || ''), big = BIG_V.test(vv), small = !big && SMALL_V.test(vv);
+    if (!o.ongoing && n <= 2) add(big ? 16 : small ? 4 : 10, n === 1 ? 'One date only' + (big ? ' in a big room' : '') : 'Only two dates');
+    else if (!o.ongoing && n <= 6) add(big ? 8 : small ? 2 : 5, 'Limited run: ' + n + ' dates');
+    else if (n >= 40) add(-8, 'Plays most nights');
     const wd = dow(o.d);
     if (wd === 5 || wd === 6) add(8, wd === 5 ? 'Friday night' : 'Saturday night');
     PEAKS.forEach(p => { if (o.d >= p.from && o.d <= p.to) add(p.pts, p.why); });
@@ -320,6 +325,16 @@ window.BR = window.BR || {};
     if (o.isNew) add(5, 'Just announced: early demand');
     if (o.tent) add(-4, 'Tentative performance');
     if (o.free) s = Math.min(s, 20);
+    // what rarely sells out stays low however the points add up, unless the news says otherwise
+    const peakDay = PEAKS.some(p => o.d >= p.from && o.d <= p.to) || o.d.slice(5) === '12-31';
+    const capTo = (c, w) => { if (s > c) { s = c; why.push(w); } };
+    if (TRADE_RX.test(o.t)) { s = 0; why.length = 0; why.push('Trade show: badges and registration, not tickets'); }
+    else if (!(o.buzz && /sold out/i.test(o.buzz))) {
+      if (n >= 40) capTo(peakDay ? 44 : 34, peakDay ? 'Long-running show: busy on peak nights' : 'Long-running show: seats are usually available');
+      if (small) capTo(peakDay ? 44 : 34, 'Small room or club night: rarely sells out' + (peakDay ? ' except peak nights' : ''));
+      if (MINOR_RX.test(o.t + ' ' + (o.v || ''))) capTo(30, 'Minor-league or college event: seats usually available');
+      if (o.cat === 'attraction' || /multiple dates and times|exhibition/i.test(o.t)) capTo(20, 'Timed entry: rarely sells out');
+    }
     s = Math.max(0, Math.min(100, s));
     o.score = s; o.why = why; o.level = s >= 58 ? 4 : s >= 40 ? 3 : s >= 24 ? 2 : 1;
   }
@@ -500,7 +515,8 @@ window.BR = window.BR || {};
       (dates[o.k] = dates[o.k] || new Set()).add(o.d);
     });
     const cnt = {}; Object.keys(dates).forEach(k => { cnt[k] = dates[k].size; });
-    all.forEach(o => score(o, cnt));
+    // "just announced" means a new limited run, not fresh dates for a show that plays all year
+    all.forEach(o => { if (o.isNew && (cnt[o.k] > 6 || o.cat === 'attraction')) o.isNew = false; score(o, cnt); });
 
     BR.occ = all;
     BR.byId = new Map(all.map(o => [o.id, o]));
