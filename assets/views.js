@@ -224,6 +224,7 @@
     { md: ['12-24', '12-25'], t: '<b>Christmas Eve &amp; Christmas:</b> many restaurants serve set holiday menus or close early, and some shows go dark. Confirm hours and book early.' },
     { md: ['12-31'], t: '<b>New Year’s Eve:</b> set menus and higher prices almost everywhere; Las Vegas Blvd closes to cars in the evening for the midnight fireworks, so plan rides early.' },
     { md: ['01-01'], t: '<b>New Year’s Day:</b> reserve brunch ahead, and book airport cars early for guests checking out that morning.' },
+    { d: ['2027-02-13', '2027-02-14'], t: '<b>Super Bowl Sunday is Valentine’s Day (Feb 14):</b> kickoff 3:30 PM Pacific. Sportsbooks and watch parties fill up while romantic dinners book out: reserve both early.' },
     { d: ['2027-01-06', '2027-01-09'], t: '<b>CES week, January 6–9:</b> the year’s biggest convention. Dinners, cars and shows book out: reserve well ahead.' },
   ];
   BR.deskTips = function (from, to) {
