@@ -1,6 +1,6 @@
 {
- "built_utc": "2026-12-12T04:40:14Z",
- "build_seconds": 44.3,
+ "built_utc": "2026-12-12T04:41:31Z",
+ "build_seconds": 32.0,
  "events": 3216,
  "next_7_days": 484,
  "next_30_days": 1337,
@@ -32,13 +32,13 @@
   "Fontainebleau calendar": 94,
   "Ticketmaster": "no key",
   "Vegas4Locals": 514,
-  "news raw": 1830,
-  "news kept": 324,
+  "news raw": 1826,
+  "news kept": 329,
   "news filtered": {
-   "not Vegas": 776,
-   "not a concierge topic": 161,
-   "off-topic": 219,
-   "promo": 31
+   "not Vegas": 781,
+   "not a concierge topic": 160,
+   "off-topic": 218,
+   "promo": 32
   },
   "buzz marks": 5
  },
