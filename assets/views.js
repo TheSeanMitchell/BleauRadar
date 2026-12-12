@@ -165,8 +165,12 @@
     if (r.kind === 'nightclub' || r.kind === 'dayclub') return r.u ? ext(safeUrl(r.u), 'Tables & guest list', 'btn sr') : '';
     if (r.kind !== 'restaurant') return '';
     if (r.fb) return r.u ? ext(safeUrl(r.u), 'Reserve', 'btn sr', 'Reservations on the Fontainebleau site') : '';
-    return ext('https://www.opentable.com/s?term=' + encodeURIComponent(r.n + ' ' + (r.h && r.h !== r.n ? r.h : 'Las Vegas')) + '&covers=' + p +
-      '&dateTime=' + d + 'T' + encodeURIComponent(tm), 'OpenTable', 'btn ot', 'Find a table on OpenTable for ' + BR.fmtDay(d));
+    const when = '&dateTime=' + d + 'T' + encodeURIComponent(tm);
+    // only restaurants checked to be on OpenTable in Las Vegas get the OpenTable button (their own page, never a city guess)
+    if (r.ot) return ext('https://www.opentable.com/r/' + encodeURIComponent(r.ot) + '?covers=' + p + when, 'OpenTable', 'btn ot', 'Book on OpenTable for ' + BR.fmtDay(d));
+    if (r.u) return ext(safeUrl(r.u), 'Reserve', 'btn sr', 'Reservations on the restaurant\'s own site');
+    return ext('https://www.google.com/search?q=' + encodeURIComponent(r.n + ' ' + (r.h && r.h !== r.n ? r.h + ' ' : '') + 'Las Vegas reservations'),
+      'Reserve', 'btn sr', 'Find this restaurant\'s booking page');
   }
   BR.dinCard = function (r) {
     const cls = 'card place din' + (r.fb ? ' fb' : r.top ? ' top' : '');
