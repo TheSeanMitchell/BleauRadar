@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>BleauRadar · Concierge Assist</title>
+<meta name="description" content="A concierge desk planning board for Las Vegas shows, events, dining and activities.">
+<meta name="theme-color" content="#041021">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,400..700;1,400..700&family=Nunito+Sans:ital,wght@0,400..800;1,400..800&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/core.js" defer></script>
+<script src="assets/views.js" defer></script>
+<script src="assets/itin.js" defer></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body class="booting">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-mark" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18.4" fill="none" stroke="#CDBA82" stroke-width="1.3"/><circle cx="20" cy="20" r="12" fill="none" stroke="#CDBA82" stroke-width="1" opacity=".7"/><circle cx="20" cy="20" r="5.6" fill="none" stroke="#CDBA82" stroke-width="1" opacity=".55"/><path d="M20 20 L33.6 8.4 A18 18 0 0 1 38 19 Z" fill="#CDBA82" opacity=".32"/><line x1="20" y1="20" x2="33.6" y2="8.4" stroke="#CDBA82" stroke-width="1.5"/><circle cx="20" cy="20" r="2.1" fill="#CDBA82"/><circle cx="29.2" cy="14.4" r="1.7" fill="#fff"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5 16 16"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m12 2.6 2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8l-5.8 3.3 1.4-6.4L2.7 9.3l6.5-.7z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.6" cy="6" r="1"/><circle cx="3.6" cy="12" r="1"/><circle cx="3.6" cy="18" r="1"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4L19 7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path fill="currentColor" stroke="none" d="M10 9v6l5-3z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h3.5l1.7 4.3-2.2 1.4a11 11 0 0 0 6.3 6.3l1.4-2.2L20 15.5V19a1.6 1.6 0 0 1-1.7 1.6A16.3 16.3 0 0 1 3.4 5.7 1.6 1.6 0 0 1 5 4z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3.5h10V9M7 17H4.5V10.5A1.5 1.5 0 0 1 6 9h12a1.5 1.5 0 0 1 1.5 1.5V17H17"/><rect x="7" y="14" width="10" height="7"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="m21 16-5.5-5.5L5 19.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/></symbol>
+  <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3.5 5h17l-6.5 7.5V19l-4 1.5v-8z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></symbol>
+  <symbol id="i-partly" viewBox="0 0 24 24"><path d="M8.5 5.5V3.8M3.8 10.2H2.3M4.9 6.6 3.8 5.5M13.2 6.6l1.1-1.1"/><path d="M5.6 12.2A3.6 3.6 0 0 1 12 9.4"/><path d="M8 19.5h9.5a3.5 3.5 0 0 0 0-7 4.8 4.8 0 0 0-9.2 1.4A2.8 2.8 0 0 0 8 19.5z"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 7 18.5z"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 15h10.5a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 7 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/></symbol>
+  <symbol id="i-snow" viewBox="0 0 24 24"><path d="M7 14h10.5a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 7 14z"/><path d="M9 18h.01M12 20h.01M15 18h.01"/></symbol>
+  <symbol id="i-storm" viewBox="0 0 24 24"><path d="M7 14h10.5a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 7 14z"/><path d="m12.5 14-2 3.5h3l-2 3.5"/></symbol>
+  <symbol id="i-fog" viewBox="0 0 24 24"><path d="M4 9h16M3 13h18M5 17h14"/></symbol>
+  <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 9h11a2.5 2.5 0 1 0-2.5-2.5M3 13h15a2.5 2.5 0 1 1-2.5 2.5M3 17h7"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead" id="top">
+  <div class="top-in">
+    <a class="brand" href="#overview" aria-label="BleauRadar home">
+      <svg class="mark" aria-hidden="true"><use href="#i-mark"></use></svg>
+      <span class="brand-txt"><span class="brand-name">Bleau<em>Radar</em></span><span class="brand-sub">Concierge Assist · Las Vegas</span></span>
+    </a>
+    <div class="search" role="search">
+      <svg class="i" aria-hidden="true"><use href="#i-search"></use></svg>
+      <input id="q" type="search" placeholder="Search shows, venues, restaurants, activities…" autocomplete="off" aria-label="Search everything">
+      <div id="qres" class="qres" hidden></div>
+    </div>
+    <div class="top-meta">
+      <div class="clock"><span id="clock-time">&nbsp;</span><span id="clock-date">Las Vegas</span></div>
+      <div class="wx" id="wx-now" title="Las Vegas weather"></div>
+      <button type="button" class="itin-btn" id="itin-open" aria-controls="itin"><svg class="i" aria-hidden="true"><use href="#i-list"></use></svg><span>Itinerary</span><b id="itin-count">0</b></button>
+      <button type="button" class="icon-btn" id="settings-open" aria-label="Settings" title="Settings"><svg class="i" aria-hidden="true"><use href="#i-gear"></use></svg></button>
+    </div>
+  </div>
+  <nav class="secnav" aria-label="Sections">
+    <a href="#overview">Overview</a><a href="#calendar">Calendar</a><a href="#guide">Show Guide</a><a href="#entertainment">Entertainment</a><a href="#attractions">Activities</a><a href="#adults" class="adult-link">Adults Only</a><a href="#dining">Dining</a><a href="#news">Vegas News</a><a href="#onsale">On Sale Soon</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="finder" id="finder" aria-label="Guest finder">
+    <div class="finder-in">
+      <div class="f-row">
+        <span class="f-label">Guest stay</span>
+        <div class="chips">
+          <button type="button" class="chip" data-chip="when" data-v="today">Today</button>
+          <button type="button" class="chip" data-chip="when" data-v="tomorrow">Tomorrow</button>
+          <button type="button" class="chip" data-chip="when" data-v="3">Next 3 days</button>
+          <button type="button" class="chip" data-chip="when" data-v="weekend">This weekend</button>
+          <button type="button" class="chip" data-chip="when" data-v="7">Next 7 days</button>
+          <button type="button" class="chip" data-chip="when" data-v="month">Rest of the month</button>
+          <button type="button" class="chip" data-chip="when" data-v="nextmonth">Next month</button>
+        </div>
+        <div class="daterange">
+          <label>Arriving <input type="date" id="f-from"></label>
+          <label>Departing <input type="date" id="f-to"></label>
+        </div>
+        <button type="button" class="f-toggle" id="f-toggle" aria-expanded="false" aria-controls="finder"><svg class="i" aria-hidden="true"><use href="#i-filter"></use></svg>Guest &amp; filters</button>
+      </div>
+      <div class="f-row f-guests">
+        <span class="f-label">Guest type</span>
+        <div class="chips" id="guest-chips"></div>
+        <label class="tog small"><input type="checkbox" id="f-gall"> Match every selected type</label>
+      </div>
+      <div class="f-row f-more">
+        <span class="f-label">Refine</span>
+        <label class="sel">Show type <select id="f-cat"></select></label>
+        <label class="sel">Resort / venue <select id="f-prop"></select></label>
+        <label class="sel">Area <select id="f-area"></select></label>
+        <label class="sel">Budget <select id="f-price"><option value="">Any (dining &amp; activities)</option><option value="0">Free</option><option value="1">$ · budget</option><option value="2">$$ · moderate</option><option value="3">$$$ · upscale</option><option value="4">$$$$ · luxury</option></select></label>
+        <label class="sel">Ages <select id="f-age"><option value="">Everything</option><option value="family">Family-friendly only</option><option value="noadult">Hide adults-only</option><option value="adult">Adults only (18+ / 21+)</option></select></label>
+        <label class="tog"><input type="checkbox" id="f-fb"> Fontainebleau only</label>
+        <label class="tog"><input type="checkbox" id="f-top"> Top tier only</label>
+        <label class="tog"><input type="checkbox" id="f-bravo"> BRAVO only</label>
+        <span class="f-count" id="f-count"></span>
+        <button type="button" class="link-btn" id="f-reset" hidden>Clear filters</button>
+      </div>
+      <div class="f-sum" id="f-sum" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div id="boot" class="boot">Loading the Las Vegas listings…</div>
+
+  <section class="sec" id="overview">
+    <div class="wrap">
+      <div class="glance" id="glance"></div>
+      <div class="rowblock fbband" id="row-fb"></div>
+      <div class="rowblock" id="row-hot"></div>
+      <div class="rowblock" id="row-new"></div>
+    </div>
+  </section>
+
+  <section class="sec alt" id="calendar">
+    <div class="wrap">
+      <div class="sec-h">
+        <div><div class="eyebrow">Plan by date</div><h2>Calendar · <span id="cal-range"></span></h2><p class="sec-sub" id="cal-sub"></p></div>
+        <div class="sec-tools">
+          <button type="button" class="ic" id="cal-prev" aria-label="Earlier dates"><svg class="i" aria-hidden="true"><use href="#i-chev-l"></use></svg></button>
+          <div class="seg" id="cal-view" role="group" aria-label="Calendar view">
+            <button type="button" data-v="day">Day</button><button type="button" data-v="3">3 days</button><button type="button" data-v="week">Week</button><button type="button" data-v="month">Month</button>
+          </div>
+          <button type="button" class="ic" id="cal-next" aria-label="Later dates"><svg class="i" aria-hidden="true"><use href="#i-chev-r"></use></svg></button>
+          <label class="sel">Sort <select id="cal-sort"><option value="risk">Sell-out risk</option><option value="time">Time</option><option value="az">A–Z</option></select></label>
+        </div>
+      </div>
+      <div id="cal-body"></div>
+    </div>
+  </section>
+
+  <section class="sec" id="guide">
+    <div class="wrap">
+      <div class="sec-h">
+        <div><div class="eyebrow">Concierge show guide</div><h2>Resident shows this month</h2><p class="sec-sub" id="guide-sub"></p></div>
+        <div class="sec-tools"><span class="desk-line" id="guide-desk"></span><button type="button" class="btn ghost" id="guide-print"><svg class="i" aria-hidden="true"><use href="#i-print"></use></svg>Print the guide</button></div>
+      </div>
+      <div id="guide-body"></div>
+    </div>
+  </section>
+
+  <section class="sec alt" id="entertainment">
+    <div class="wrap">
+      <div class="sec-h"><div><div class="eyebrow">Entertainment</div><h2>Shows, concerts, sports &amp; nightlife</h2><p class="sec-sub" id="ent-sub"></p></div></div>
+      <div class="chips cat-chips" id="ent-chips"></div>
+      <div class="grid" id="ent-grid"></div>
+    </div>
+  </section>
+
+  <section class="sec" id="attractions">
+    <div class="wrap">
+      <div class="sec-h"><div><div class="eyebrow">Activities &amp; attractions</div><h2>Experiences, tours, golf &amp; more</h2><p class="sec-sub" id="attr-sub"></p></div></div>
+      <div class="chips cat-chips" id="attr-chips"></div>
+      <div class="grid" id="attr-grid"></div>
+    </div>
+  </section>
+
+  <section class="sec adults" id="adults">
+    <div class="wrap">
+      <div class="sec-h"><div><div class="eyebrow">Adults only · 18+ and 21+</div><h2>After dark</h2><p class="sec-sub" id="adult-sub"></p></div></div>
+      <div id="adult-body"></div>
+    </div>
+  </section>
+
+  <div class="half" id="dining-band" aria-hidden="true">
+    <div class="eyebrow">The second half of the evening</div>
+    <div class="half-title">Dining, bars &amp; lounges</div>
+    <p>Fontainebleau first · then the Strip, Downtown and the local gems</p>
+  </div>
+
+  <section class="sec" id="dining">
+    <div class="wrap">
+      <div class="sec-h"><div><div class="eyebrow">Dining</div><h2>Where to eat &amp; drink</h2><p class="sec-sub" id="din-sub"></p></div></div>
+      <div class="din-filters" id="din-filters"></div>
+      <div id="din-body"></div>
+    </div>
+  </section>
+
+  <section class="sec alt" id="news">
+    <div class="wrap">
+      <div class="sec-h"><div><div class="eyebrow">Las Vegas news</div><h2>What the city is talking about</h2><p class="sec-sub" id="news-sub"></p></div></div>
+      <div class="chips" id="news-tabs"></div>
+      <div class="news-list" id="news-list"></div>
+    </div>
+  </section>
+
+  <section class="sec" id="onsale">
+    <div class="wrap">
+      <div class="sec-h"><div><div class="eyebrow">Going on sale soon</div><h2>On-sale alerts</h2><p class="sec-sub">New Las Vegas shows and their on-sale dates, as they are announced</p></div></div>
+      <div id="onsale-body"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-brand"><svg class="mark" aria-hidden="true"><use href="#i-mark"></use></svg><span>Bleau<em>Radar</em> · Concierge Assist</span></div>
+    <p id="foot-data"></p>
+    <p class="fine">A concierge desk prototype: not an official Fontainebleau Las Vegas website. Times, prices and availability change; confirm with the venue before quoting. The sell-out estimate is a guide built from listings, dates and the news, not live inventory. Listings: Concerts.Vegas, the Fontainebleau Las Vegas calendar, No Cover Nightclubs, Wynn Nightlife, Ticketmaster (when connected), Google News and the desk's own show guide and notes. Weather: Open-Meteo.</p>
+  </div>
+</footer>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="itin" aria-label="Guest itinerary" aria-hidden="true">
+  <div class="drawer-h"><div><div class="eyebrow">Concierge</div><h3>Guest itinerary</h3></div><button type="button" class="icon-btn" id="itin-close" aria-label="Close the itinerary"><svg class="i" aria-hidden="true"><use href="#i-x"></use></svg></button></div>
+  <div class="drawer-body">
+    <div class="itin-meta">
+      <label class="full">Guest name <input type="text" id="it-guest" placeholder="e.g. Mr. &amp; Mrs. Rivera" autocomplete="off"></label>
+      <label>Arriving <input type="date" id="it-from"></label>
+      <label>Departing <input type="date" id="it-to"></label>
+      <label>Party <input type="number" id="it-party" min="0" max="99"></label>
+      <label class="full">Welcome note <textarea id="it-notes" rows="2" placeholder="A line for the guest: room upgrades, dress codes, how to reach the desk…"></textarea></label>
+    </div>
+    <div id="it-list"></div>
+    <form class="it-custom" id="it-custom">
+      <div class="it-custom-h">Add your own line</div>
+      <input type="text" name="ct" placeholder="Spa at 10, airport car, birthday cake…" aria-label="What">
+      <input type="text" name="cv" placeholder="Where (optional)" aria-label="Where">
+      <input type="date" name="cd" aria-label="Date">
+      <input type="time" name="ctm" step="900" aria-label="Time">
+      <button type="submit" class="btn gold"><svg class="i" aria-hidden="true"><use href="#i-plus"></use></svg>Add</button>
+    </form>
+  </div>
+  <div class="drawer-f">
+    <button type="button" class="btn sr" id="it-print"><svg class="i" aria-hidden="true"><use href="#i-print"></use></svg>Print / PDF</button>
+    <button type="button" class="btn ghost" id="it-png"><svg class="i" aria-hidden="true"><use href="#i-image"></use></svg>Image</button>
+    <button type="button" class="btn ghost" id="it-ics"><svg class="i" aria-hidden="true"><use href="#i-cal"></use></svg>Calendar</button>
+    <button type="button" class="btn ghost" id="it-copy"><svg class="i" aria-hidden="true"><use href="#i-copy"></use></svg>Copy text</button>
+    <button type="button" class="btn ghost" id="it-mail"><svg class="i" aria-hidden="true"><use href="#i-mail"></use></svg>Email</button>
+    <button type="button" class="link-btn danger" id="it-clear">New itinerary</button>
+  </div>
+</aside>
+
+<div class="modal" id="modal" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-label="Details"><button type="button" class="modal-x" data-act="close" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"></use></svg></button><div id="modal-body"></div></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="print-sheet" id="print-sheet"></div>
+</body>
+</html>

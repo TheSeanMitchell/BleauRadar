@@ -1,0 +1,50 @@
+name: Refresh the listings
+
+on:
+  schedule:
+    # Five times a day (UTC). In Las Vegas winter time: 5 AM, 9 AM, 1 PM, 5 PM and 9 PM.
+    - cron: '0 1,5,13,17,21 * * *'
+  workflow_dispatch:        # "Run workflow" button on the Actions tab
+  push:
+    branches: [ main ]
+    paths:
+      - 'radar.py'
+      - 'ppengine.py'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-listings
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the site
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Gather the listings, news and on-sales
+        env:
+          TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
+        run: python radar.py
+
+      - name: Save the new data
+        run: |
+          git config user.name  "Mitchell Sean Vasseur"
+          git config user.email "TheSeanMitchell@users.noreply.github.com"
+          git add data/events.json data/news.json data/health.json data/seen.json
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git commit -m "Refresh listings $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git pull --rebase --autostash
+          git push

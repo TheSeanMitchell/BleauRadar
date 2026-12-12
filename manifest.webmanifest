@@ -1,0 +1,13 @@
+{
+  "name": "BleauRadar · Concierge Assist",
+  "short_name": "BleauRadar",
+  "description": "Concierge desk planning board for Las Vegas shows, events, dining and activities.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F4",
+  "theme_color": "#041021",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+ "app": "BleauRadar",
+ "desk": {
+  "name": "Fontainebleau Las Vegas · Concierge",
+  "phone": "702-678-0500",
+  "email": "ConciergeServices@fblasvegas.com",
+  "hours": "8am–8pm daily"
+ },
+ "bravo": {
+  "url": "",
+  "note": "Paste the desk's BRAVO booking link here (or in the site's Settings). Use {q} where the show name should go, e.g. https://example.com/search?q={q}. Until a link is set, BRAVO buttons open Settings."
+ },
+ "bravo_names": [],
+ "top_names": ["adele", "eagles", "metallica", "backstreet boys", "u2", "dead & company", "dead and company", "kenny chesney", "usher", "rush", "mötley crüe", "motley crue", "bruno mars", "lady gaga", "garth brooks", "celine dion", "mariah carey", "shania twain", "carrie underwood", "katy perry", "post malone", "billie eilish", "taylor swift", "beyonce", "kevin hart", "john mulaney", "dave chappelle", "nate bargatze", "jim gaffigan", "sebastian maniscalco", "marc anthony", "lionel richie", "rod stewart", "santana", "barry manilow", "tiësto", "tiesto", "john summit", "dom dolla", "calvin harris", "david guetta", "martin garrix", "marshmello", "the chainsmokers", "zedd", "kaskade", "steve aoki", "fisher", "diplo", "alesso", "illenium", "gryffin", "swedish house mafia", "fred again", "chris lake", "black coffee", "armin van buuren", "kygo", "afrojack", "ufc", "golden knights", "raiders", "nfr", "national finals rodeo"],
+ "notes": "top_names: any live event whose title contains one of these (lower case) is marked Top tier (gold). bravo_names: any live event whose title contains one of these is marked sellable through BRAVO."
+}

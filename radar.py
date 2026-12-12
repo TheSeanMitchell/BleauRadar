@@ -1,0 +1,688 @@
+#!/usr/bin/env python3
+"""
+BleauRadar data bot - builds the live data behind the concierge site.
+
+  data/events.json   every Las Vegas event we can find: shows, concerts, sports, clubs and dayclubs,
+                     Fontainebleau's own events calendar, Ticketmaster (optional key), plus "going on sale soon"
+  data/news.json     Las Vegas-only news, Fontainebleau first
+  data/health.json   how the last build went, source by source
+  data/seen.json     when each event was first seen (drives "Just announced")
+
+It reuses Party Portal's proven Las Vegas scrapers: ppengine.py is Party Portal's bot.py, unchanged.
+Standard library only (Python 3.8+). Nothing is ever invented: when a source fails, the last good file stays.
+
+Optional secret: TICKETMASTER_API_KEY (free key from developer.ticketmaster.com) adds Ticketmaster's
+official event links, prices and on-sale times.
+"""
+import os
+import re
+import sys
+import json
+import time
+import html as htmllib
+import urllib.request
+import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ROOT)
+import ppengine as pp  # noqa: E402  (Party Portal's engine)
+
+DATA = os.path.join(ROOT, "data")
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+      "Chrome/126.0 Safari/537.36")
+HORIZON_DAYS = 200
+NOW = int(time.time())
+STATS, ERRORS = {}, {}
+
+# BleauRadar wants every date of every show, not Party Portal's "next 3 dates" summary, and a longer horizon.
+pp.LV_HORIZON_DAYS = 180
+pp.LV_CV_MAX_PAGES = 5
+pp._lv_squash_nightly = lambda evs, now: evs
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def load_json(name, default):
+    try:
+        with open(os.path.join(DATA, name), encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def write_json(name, obj, lines_key=None):
+    """Write atomically. lines_key: that list is written one item per line (small diffs, easy to read)."""
+    path = os.path.join(DATA, name)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        if lines_key:
+            head = {k: v for k, v in obj.items() if k != lines_key}
+            h = json.dumps(head, ensure_ascii=False, separators=(",", ":"))
+            body = ",\n".join(json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in obj[lines_key])
+            f.write(h[:-1] + ("," if head else "") + '"%s":[\n%s\n]}\n' % (lines_key, body))
+        else:
+            json.dump(obj, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def fetch(url, timeout=20, accept="*/*"):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept,
+                                               "Accept-Language": "en-US,en;q=0.9"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+STOP = set(("the a an and of at in on with live las vegas tour show shows presents featuring feat ft special "
+            "guest guests tickets ticket night nights residency evening world concert vs v").split())
+
+
+def norm(s):
+    return re.sub(r"[^a-z0-9]+", "", (s or "").lower().replace("&", "and"))
+
+
+def tokens(s):
+    return [w for w in re.findall(r"[a-z0-9]+", (s or "").lower().replace("&", " and "))
+            if w not in STOP and len(w) > 1]
+
+
+def lv_today():
+    return pp.lv_dt(NOW).strftime("%Y-%m-%d")
+
+
+def lv_date_of(ts):
+    return pp.lv_dt(ts).strftime("%Y-%m-%d")
+
+
+FB_VENUE_RX = re.compile(r"bleau\s?live|fontainebleau|\bliv\b|oasis ice rink|\bazul\b|nowhere lounge|^nowhere\b|"
+                         r"\bcollins\b|bleau bar|bleau isle|the tavern at fontainebleau", re.I)
+
+# ───────────────────────── 1. Fontainebleau's own events calendar (iCal, server-rendered) ─────────────────────────
+FB_BASE = "https://www.fontainebleaulasvegas.com"
+FB_ICAL = FB_BASE + "/events-calendar/list/?ical=1"
+FB_KIND = [  # (category regex, type, group)
+    (r"bleaulive", "concert", "headliner"),
+    (r"nightlife|\bliv\b", "club", "nightclub"),
+    (r"live music", "lounge", "lounge"),
+    (r"live entertainment|comedy|magic", "theater", "show"),
+    (r"sport", "sports", "sports"),
+    (r"culinary|dining", "dining", "culinary"),
+    (r"wellness|fitness", "wellness", "wellness"),
+]
+
+
+def _ics_unescape(s):
+    return htmllib.unescape(s.replace("\\,", ",").replace("\\;", ";").replace("\\n", " ").replace("\\N", " ")
+                            .replace("\\\\", "\\")).strip()
+
+
+def parse_ics(text):
+    text = re.sub(r"\r?\n[ \t]", "", text)
+    out = []
+    for block in text.split("BEGIN:VEVENT")[1:]:
+        block = block.split("END:VEVENT")[0]
+        ev = {}
+        for line in block.splitlines():
+            if ":" not in line:
+                continue
+            k, v = line.split(":", 1)
+            name = k.split(";")[0].upper()
+            if name in ("SUMMARY", "DTSTART", "DTEND", "URL", "LOCATION", "CATEGORIES", "UID"):
+                ev[name] = v.strip()
+        if ev.get("SUMMARY") and ev.get("DTSTART"):
+            out.append(ev)
+    return out
+
+
+def _ics_dt(v):
+    m = re.match(r"(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?(Z?)", v or "")
+    if not m:
+        return None
+    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if m.group(4) is None:
+        return y, mo, d, None, 0
+    hh, mi = int(m.group(4)), int(m.group(5))
+    if m.group(6) == "Z":                       # UTC -> Las Vegas wall clock
+        import calendar as _c
+        loc = pp.lv_dt(_c.timegm((y, mo, d, hh, mi, 0, 0, 0, 0)))
+        return loc.year, loc.month, loc.day, loc.hour, loc.minute
+    return y, mo, d, hh, mi
+
+
+def fb_calendar():
+    out, seen = [], set()
+    horizon = lv_date_of(NOW + HORIZON_DAYS * 86400)
+    url, last_max = FB_ICAL, ""
+    for _page in range(16):
+        try:
+            text = fetch(url, accept="text/calendar,*/*")
+        except Exception as e:
+            ERRORS["Fontainebleau calendar"] = str(e)[:140]
+            break
+        new, maxd = 0, last_max
+        for ev in parse_ics(text):
+            dt = _ics_dt(ev["DTSTART"])
+            if not dt:
+                continue
+            key = (ev.get("UID") or ev.get("URL") or ev["SUMMARY"]) + "|" + ev["DTSTART"]
+            if key in seen:
+                continue
+            seen.add(key)
+            new += 1
+            y, mo, d, hh, mi = dt
+            date = "%04d-%02d-%02d" % (y, mo, d)
+            ts = pp.lv_ts(y, mo, d, hh if hh is not None else 12, mi)
+            end_ts = 0
+            de = _ics_dt(ev.get("DTEND", ""))
+            if de:
+                end_ts = pp.lv_ts(de[0], de[1], de[2], de[3] if de[3] is not None else 23, de[4])
+            if max(ts, end_ts) < NOW - 43200:
+                continue
+            maxd = max(maxd, date)
+            cats = _ics_unescape(ev.get("CATEGORIES", ""))
+            loc = _ics_unescape(ev.get("LOCATION", "")).split(",")[0].strip() or "Fontainebleau Las Vegas"
+            if re.match(r"\d", loc):
+                loc = "Fontainebleau Las Vegas"
+            ty, gr = "special", "special"
+            for rx, t, g in FB_KIND:
+                if re.search(rx, cats + " " + loc, re.I):
+                    ty, gr = t, g
+                    break
+            e = {"t": _ics_unescape(ev["SUMMARY"])[:110], "v": loc, "d": date,
+                 "tm": pp._clock(hh, mi) if hh is not None else "", "ts": ts, "ty": ty, "gr": gr,
+                 "u": ev.get("URL", "") or FB_BASE + "/events-calendar/", "src": "Fontainebleau Las Vegas",
+                 "fb": 1}
+            if cats:
+                e["cat"] = cats[:60]
+            if end_ts and end_ts - ts > 36 * 3600:
+                e["end"] = end_ts
+            out.append(e)
+        if not new or not maxd or maxd <= last_max or maxd > horizon:
+            break
+        last_max = maxd
+        url = FB_ICAL + "&tribe-bar-date=" + maxd
+        time.sleep(0.7)
+    STATS["Fontainebleau calendar"] = len(out)
+    return out
+
+
+# ───────────────────────── 2. Ticketmaster Discovery API (optional, needs TICKETMASTER_API_KEY) ─────────────────────────
+TM_KEY = os.environ.get("TICKETMASTER_API_KEY", "").strip()
+TM_SKIP = re.compile(r"\bparking\b|\bupgrade\b|gift card|voucher|\bshuttle\b|test event|\bdo not use\b|"
+                     r"\bpremium seating\b|season ticket|\bdeposit\b", re.I)
+
+
+def ticketmaster_vegas():
+    if not TM_KEY:
+        STATS["Ticketmaster"] = "no key"
+        return [], []
+    out, onsale, seen = [], [], set()
+    start = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 6 * 3600))
+    end = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW + HORIZON_DAYS * 86400))
+    for page in range(5):                                   # Discovery allows 1,000 results per query (5 x 200)
+        q = urllib.parse.urlencode({"apikey": TM_KEY, "latlong": "36.1147,-115.1728", "radius": "30",
+                                    "unit": "miles", "size": "200", "page": str(page), "sort": "date,asc",
+                                    "startDateTime": start, "endDateTime": end, "locale": "*"})
+        try:
+            data = json.loads(fetch("https://app.ticketmaster.com/discovery/v2/events.json?" + q,
+                                    accept="application/json"))
+        except Exception as e:
+            ERRORS["Ticketmaster"] = str(e)[:140]
+            break
+        for ev in (data.get("_embedded") or {}).get("events") or []:
+            try:
+                name = (ev.get("name") or "").strip()
+                st = (ev.get("dates") or {}).get("start") or {}
+                ld = st.get("localDate")
+                if not name or not ld or TM_SKIP.search(name):
+                    continue
+                y, mo, d = (int(x) for x in ld.split("-"))
+                lt = st.get("localTime") or ""
+                hh, mi = (int(lt[:2]), int(lt[3:5])) if len(lt) >= 5 else (None, 0)
+                venue = (((ev.get("_embedded") or {}).get("venues") or [{}])[0].get("name") or "").strip()
+                key = (norm(name), ld, norm(venue)[:12])
+                if key in seen:
+                    continue
+                seen.add(key)
+                cls = (ev.get("classifications") or [{}])[0]
+                seg = ((cls.get("segment") or {}).get("name") or "").lower()
+                genre = ((cls.get("genre") or {}).get("name") or "")
+                ty = "sports" if seg == "sports" else "theater" if seg == "arts & theatre" else "concert"
+                e = {"t": name[:110], "v": venue, "d": ld, "tm": pp._clock(hh, mi) if hh is not None else "",
+                     "ts": pp.lv_ts(y, mo, d, hh if hh is not None else 19, mi), "ty": ty,
+                     "gr": "sports" if ty == "sports" else "theater" if ty == "theater" else "concert",
+                     "u": ev.get("url") or "", "src": "Ticketmaster", "tmu": ev.get("url") or ""}
+                if genre and genre.lower() not in ("undefined", "other"):
+                    e["genre"] = genre
+                pr = ev.get("priceRanges") or []
+                if pr and pr[0].get("min"):
+                    lo, hi = pr[0].get("min"), pr[0].get("max") or pr[0].get("min")
+                    e["pr"] = "$%d" % lo + ("–$%d" % hi if hi and hi > lo else "")
+                code = ((ev.get("dates") or {}).get("status") or {}).get("code") or ""
+                if code and code != "onsale":
+                    e["st"] = code
+                imgs = sorted((i for i in ev.get("images") or [] if i.get("ratio") == "16_9" and i.get("width", 0) <= 1100),
+                              key=lambda i: -i.get("width", 0))
+                if imgs:
+                    e["img"] = imgs[0]["url"]
+                out.append(e)
+                sales = ev.get("sales") or {}
+                pub = ((sales.get("public") or {}).get("startDateTime") or "")
+                for kind, when, label in [("general", pub, "General on-sale")] + [
+                        ("presale", (p.get("startDateTime") or ""), p.get("name") or "Presale")
+                        for p in (sales.get("presales") or [])]:
+                    if not when:
+                        continue
+                    import calendar as _c
+                    ots = _c.timegm(time.strptime(when[:19], "%Y-%m-%dT%H:%M:%S"))
+                    if NOW < ots < NOW + 45 * 86400:
+                        loc = pp.lv_dt(ots)
+                        onsale.append({"event": name, "artist": name, "venue": venue, "onsale_ts": ots,
+                                       "onsale_date": loc.strftime("%Y-%m-%d"),
+                                       "onsale_time": pp._clock(loc.hour, loc.minute), "kind": kind,
+                                       "label": label[:60], "show_date": ld, "src": "Ticketmaster",
+                                       "src_url": ev.get("url") or ""})
+            except Exception:
+                continue
+        pg = data.get("page") or {}
+        if page + 1 >= int(pg.get("totalPages") or 0):
+            break
+        time.sleep(0.3)
+    STATS["Ticketmaster"] = len(out)
+    return out, onsale
+
+
+# ───────────────────────── 3. Merge every source into one calendar ─────────────────────────
+def from_pp(e):
+    ts = int(e.get("ts") or 0)
+    o = {"t": e.get("artist") or e.get("name") or "", "v": e.get("venue") or e.get("city") or "Las Vegas",
+         "d": e.get("date") or (lv_date_of(ts) if ts else ""), "tm": e.get("time", ""),
+         "ts": ts, "ty": e.get("type", ""), "gr": e.get("group", ""), "u": e.get("url", ""),
+         "src": e.get("src", "")}
+    for a, b in (("venue_url", "vu"), ("end_ts", "end"), ("major", "major"), ("tk", "tk"), ("dateLabel", "dl"),
+                 ("curated", "cur")):
+        if e.get(a):
+            o[b] = e[a]
+    return o
+
+
+SRC_RANK = {"Fontainebleau Las Vegas": 0, "Concerts.Vegas": 2, "Ticketmaster": 3}
+
+
+def _absorb(base, other):
+    """Fold a duplicate into the entry we keep."""
+    for k in ("tmu", "pr", "img", "st", "genre", "vu", "cat", "end", "dl"):
+        if other.get(k) and not base.get(k):
+            base[k] = other[k]
+    if other.get("tm") and not base.get("tm"):
+        base["tm"], base["ts"] = other["tm"], other["ts"]
+    for k in ("fb", "major", "cur"):
+        if other.get(k):
+            base[k] = other[k]
+    if other.get("tk"):
+        base["tk"] = sorted(set(base.get("tk") or []) | set(other["tk"]))
+    if other.get("src") and other["src"] != base.get("src"):
+        base.setdefault("also", [])
+        if other["src"] not in base["also"]:
+            base["also"].append(other["src"])
+        if other["src"] == "Ticketmaster" and other.get("u"):
+            base["tmu"] = base.get("tmu") or other["u"]
+
+
+def same_show(a, b):
+    ta, tb = set(tokens(a["t"])), set(tokens(b["t"]))
+    if not ta or not tb:
+        return False
+    small, big = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+    if not small <= big:
+        return False
+    va, vb = set(tokens(a["v"])), set(tokens(b["v"]))
+    return bool(va & vb) or (FB_VENUE_RX.search(a["v"]) and FB_VENUE_RX.search(b["v"])) or not va or not vb
+
+
+def merge(all_events):
+    exact = {}
+    for e in sorted(all_events, key=lambda x: SRC_RANK.get(x.get("src"), 1)):
+        if not e.get("t") or not e.get("d"):
+            continue
+        k = (e["d"], norm(e["t"])[:30], norm(e["v"])[:10], e.get("tm", ""))
+        if k in exact:
+            _absorb(exact[k], e)
+        else:
+            exact[k] = dict(e)
+    by_day = {}
+    for e in exact.values():
+        by_day.setdefault(e["d"], []).append(e)
+    out = []
+    for day, evs in by_day.items():
+        evs.sort(key=lambda x: SRC_RANK.get(x.get("src"), 1))
+        kept = []
+        for e in evs:                       # the same show from two sources (or twice from one) -> one entry
+            twin = next((k for k in kept if same_show(k, e)
+                         and (not k.get("tm") or not e.get("tm") or k["tm"] == e["tm"])), None)
+            if twin is not None:
+                _absorb(twin, e)
+            else:
+                kept.append(e)
+        groups = []                         # one card per show per day: "7:00 PM & 9:30 PM"
+        for e in sorted(kept, key=lambda x: x["ts"]):
+            g = next((g for g in groups if same_show(g[0], e)), None)
+            if g is not None:
+                g.append(e)
+            else:
+                groups.append([e])
+        for g in groups:
+            base = g[0]
+            times = []
+            for x in g:
+                if x.get("tm") and x["tm"] not in times:
+                    times.append(x["tm"])
+                if x is not base:
+                    _absorb(base, x)
+            if len(times) > 1:
+                base["tm"] = " & ".join(times)
+                base["times"] = times
+            out.append(base)
+    for e in out:
+        if FB_VENUE_RX.search(e.get("v", "")) or e.get("src") == "Fontainebleau Las Vegas":
+            e["fb"] = 1
+    out.sort(key=lambda x: (x["ts"], x["t"]))
+    return out
+
+
+# ───────────────────────── 4. Las Vegas-only news desk ─────────────────────────
+NEWS_TABS = ["Fontainebleau", "Sports", "Shows & Residencies", "Concerts & Tickets", "Dining & Chefs", "Nightlife",
+             "Holiday & Events", "Openings & Closings", "Resorts & Casinos", "City & Travel", "More Vegas"]
+
+
+def gn(q, days=4):
+    return ("https://news.google.com/rss/search?q=" + urllib.parse.quote_plus(q + " when:%dd" % days)
+            + "&hl=en-US&gl=US&ceid=US:en")
+
+
+# (label, Google News query, local Las Vegas outlet?)
+NEWS_QUERIES = [
+    ("Fontainebleau", '"Fontainebleau Las Vegas"', False),
+    ("Fontainebleau venues", 'BleauLive OR "LIV Las Vegas" OR "LIV Beach" OR "Oasis Ice Rink" Fontainebleau', False),
+    ("Residencies", '"Las Vegas residency" OR "Vegas residency" OR "residency in Las Vegas"', False),
+    ("Shows", '"Las Vegas" (show OR cirque OR magician OR comedian OR headliner) (announces OR opens OR returns OR debut OR extends)', False),
+    ("Sphere", '"Sphere" "Las Vegas" (show OR concert OR residency OR film OR experience)', False),
+    ("Concerts", '"Las Vegas" (concert OR tour OR "on sale" OR presale) (T-Mobile OR Allegiant OR "Dolby Live" OR Colosseum OR "Resorts World" OR "Encore Theater" OR BleauLive OR "PH Live" OR "Michelob Ultra")', False),
+    ("Dining", '"Las Vegas" (restaurant OR chef OR steakhouse OR dining) (opens OR opening OR new OR closes OR michelin OR menu)', False),
+    ("Nightlife", '"Las Vegas" (nightclub OR dayclub OR "pool party" OR "DJ residency")', False),
+    ("Strip", '"Las Vegas Strip" (casino OR resort OR hotel OR attraction)', False),
+    ("Openings", '"Las Vegas" ("now open" OR opening OR closing OR "will close" OR reopen) (Strip OR casino OR attraction OR resort OR restaurant)', False),
+    ("Holiday", '"Las Vegas" (Christmas OR holiday OR "New Year\'s Eve" OR fireworks OR "Lunar New Year")', False),
+    ("Things to do", '"Las Vegas" ("things to do" OR "this weekend")', False),
+    ("Sports", '"Las Vegas" (Raiders OR "Golden Knights" OR Aces OR UFC OR boxing OR NFR OR "Las Vegas Bowl" OR "Grand Prix")', False),
+    ("Travel", '"Harry Reid" airport OR LVCVA OR "Las Vegas Convention Center" OR "Las Vegas" tourism', False),
+    ("Billboard", 'site:billboard.com "Las Vegas"', False),
+    ("Variety", 'site:variety.com "Las Vegas"', False),
+    ("Pollstar", 'site:pollstar.com "Las Vegas"', False),
+    ("TicketNews", 'site:ticketnews.com "Las Vegas"', False),
+    ("Casino.org", 'site:casino.org "Las Vegas"', False),
+    ("CDC Gaming", 'site:cdcgaming.com "Las Vegas"', False),
+    ("Travel Weekly", 'site:travelweekly.com "Las Vegas"', False),
+    ("Robb Report", 'site:robbreport.com "Las Vegas"', False),
+    ("Eater Vegas", 'site:vegas.eater.com', True),
+    ("Vital Vegas", 'site:vitalvegas.com', True),
+    ("Review-Journal", 'site:reviewjournal.com (entertainment OR casino OR restaurant OR show OR residency OR nightlife OR Strip)', True),
+    ("Las Vegas Sun", 'site:lasvegassun.com (entertainment OR casino OR restaurant OR show OR Strip)', True),
+    ("Las Vegas Weekly", 'site:lasvegasweekly.com', True),
+    ("Las Vegas Magazine", 'site:lasvegasmagazine.com', True),
+    ("Spotlight Vegas", 'site:spotlight.vegas', True),
+    ("Las Vegas Advisor", 'site:lasvegasadvisor.com', True),
+    ("News 3", 'site:news3lv.com (entertainment OR restaurant OR casino OR Strip OR events OR "things to do")', True),
+    ("FOX5", 'site:fox5vegas.com (entertainment OR restaurant OR casino OR Strip OR events)', True),
+    ("8 News Now", 'site:8newsnow.com (entertainment OR restaurant OR casino OR Strip OR events)', True),
+    ("KTNV", 'site:ktnv.com (entertainment OR restaurant OR casino OR Strip OR events)', True),
+]
+
+VEGAS_STRICT = re.compile(
+    r"\bvegas\b|\bthe strip\b|fremont street|fontainebleau|bellagio|caesars palace|\bwynn\b|venetian|palazzo|"
+    r"\bmgm grand\b|cosmopolitan|resorts world|\bsahara las vegas\b|\bthe strat\b|circa (?:resort|las vegas)|"
+    r"golden nugget|mandalay bay|\bluxor\b|excalibur|park mgm|new york-new york|planet hollywood|\blinq\b|"
+    r"harrah'?s las vegas|horseshoe las vegas|treasure island|area ?15|allegiant stadium|t-mobile arena|"
+    r"golden knights|\bvgk\b|las vegas raiders|las vegas aces|\bnfr\b|national finals rodeo|reid international|"
+    r"\blvcva\b|\bunlv\b|bleau ?live|dolby live|the colosseum|henderson, nev|summerlin|sphere (?:las vegas|residency)", re.I)
+# A local outlet's story with no "Vegas" in the title must still name a Las Vegas place or venue.
+VENUE_RX = re.compile(
+    r"fontainebleau|bellagio|caesars|\bwynn\b|\bencore\b|venetian|palazzo|\bmgm\b|\baria\b|cosmopolitan|"
+    r"resorts world|sahara|\bstrat\b|\bcirca\b|golden nugget|mandalay|luxor|excalibur|park mgm|planet hollywood|"
+    r"flamingo|\blinq\b|harrah|horseshoe|treasure island|\bpalms\b|virgin hotels|area ?15|\bsphere\b|allegiant|"
+    r"t-mobile arena|dolby live|colosseum|\bthe strip\b|\bstrip\b|las vegas blvd|fremont|downtown las vegas|"
+    r"red rock casino|green valley ranch|south point|durango casino|westgate|hard rock|\braiders\b|"
+    r"golden knights|\bvgk\b|\baces\b|\bnfr\b|reid (?:international )?airport|convention center", re.I)
+# Every kept story must be about something a concierge would be asked about.
+TOPIC_RX = re.compile(
+    r"residenc|cirque|magic|comed|musical|theat|headlin|concert|\btours?\b|tickets?|on sale|presale|\bsphere\b|"
+    r"\bshows?\b|perform|restaurant|chef|dining|steakhouse|menu|brunch|buffet|food hall|cocktail|\bbars?\b|lounge|"
+    r"nightclub|dayclub|pool party|\bdjs?\b|casino|resort|hotel|\bstrip\b|suites?|attraction|museum|exhibit|"
+    r"experience|ice rink|firework|new year|\bnye\b|christmas (?:show|lights|market|display|events?|eve|day|tree|"
+    r"village|spectacular|dinner|brunch|buffet)|holiday (?:shows?|lights|market|display|events?|celebration|"
+    r"spectacular|train|brunch|menu|dinner|tea)|lunar new year|festival|things to do|this weekend|"
+    r"where to (?:see|eat|go|watch|celebrate)|\bopen(?:s|ing|ed)?\b|\bclos(?:e|es|ing|ed)\b|debut|raiders|"
+    r"golden knights|\bvgk\b|\baces\b|\bufc\b|boxing|\bnfr\b|rodeo|grand prix|\bf1\b|stadium|arena|convention|"
+    r"airport|flights?|touris|visitors|shopping|\bspa\b|golf|helicopter|wedding|chapel|\bnba\b|\bmlb\b|athletics|"
+    r"jackpot|fontainebleau|\bwynn\b|caesars|\bmgm\b|venetian|bellagio|cosmopolitan|resorts world|\bcirca\b|"
+    r"sahara|\bstrat\b|\blinq\b|luxor|mandalay|area ?15", re.I)
+OFFTOPIC_RX = re.compile(
+    r"\b(shooting|stabb\w*|murder\w*|homicide|killed|killing|kills|gunfire|gunman|obituary|arrest\w*|charged|"
+    r"sentenced|police|cops|crash|collision|fatal\w*|suspect|court|judge|trial|lawsuit|sued|election|ballot|"
+    r"senator|congress\w*|governor|legislat\w*|schools?|ccsd|students?|teachers?|wildfire|missing|abuse|assault|"
+    r"robbery|burglar\w*|fentanyl|overdose|homeless\w*|eviction|mortgage|stocks?|shares|earnings call|"
+    r"weather service|school district|sheriff|indicted|guilty|prison|jail|reservation codes|"
+    r"live ?stream\w*|watch (?:free|online|live))\b", re.I)
+
+
+def _spam(t):
+    """Stream-spam titles: decorated letters (U+1D400-1D7FF), full-width forms, '**'."""
+    return "**" in t or any(0x1D400 <= ord(c) <= 0x1D7FF or 0xFF01 <= ord(c) <= 0xFF5E for c in t)
+TAB_RULES = [(t, re.compile(rx, re.I)) for t, rx in [
+    ("Fontainebleau", r"fontainebleau|bleau ?live|\bliv (?:las vegas|beach|nightclub)\b|oasis ice rink"),
+    ("Sports", r"raiders|golden knights|\bvgk\b|\baces\b|\bufc\b|boxing|\bnfr\b|rodeo|grand prix|\bf1\b|\bnfl\b|"
+               r"\bnhl\b|\bnba\b|\bwnba\b|\bmlb\b|athletics|las vegas bowl|super bowl|march madness|playoff|"
+               r"\bgame\b|\bmatch\b|\bfight\b|championship"),
+    ("Shows & Residencies", r"residenc|cirque|magic|magician|comedian|comedy|musical|\bshows?\b|theat|burlesque|"
+                            r"tribute|headlin|sphere|spectacular"),
+    ("Concerts & Tickets", r"concert|\btour\b|tickets?|on sale|presale|lineup|album|perform"),
+    ("Nightlife", r"nightclub|dayclub|\bclub\b|\bdjs?\b|pool party|nightlife|lounge|\bedc\b|after ?party"),
+    ("Dining & Chefs", r"restaurant|chef|dining|steakhouse|menu|brunch|buffet|sushi|pizza|bakery|cocktail|\bbars?\b|"
+                       r"eatery|food hall|michelin|tasting|omakase|burger|\bcafe\b|coffee|dessert|\beat\b"),
+    ("Holiday & Events", r"christmas|holiday|new year|\bnye\b|firework|lunar|thanksgiving|halloween|valentine|easter|"
+                         r"parade|things to do|this weekend|\bevents?\b|celebrat|ice rink|santa|festival"),
+    ("Openings & Closings", r"\bopen(?:s|ing|ed)?\b|now open|clos(?:e|es|ing|ed|ure)\b|reopen|debut|shutter|"
+                            r"last day|farewell|coming soon|groundbreaking|implosion|demolition|renovat"),
+    ("Resorts & Casinos", r"casino|resort|hotel|\bstrip\b|gaming|suites?|\btower\b|operator|acquisition|union|"
+                          r"workers|layoff|resort fee|parking|revenue|visitation"),
+    ("City & Travel", r"airport|\breid\b|flights?|airline|traffic|convention|\bces\b|touris|visitors|lvcva|"
+                      r"monorail|\bloop\b|brightline|rail"),
+]]
+NEWS_STOP = set(("the a an and or of to in for on at with from by is are was be as it its this that new las vegas "
+                 "vegas says will after over more than into about".split()))
+
+
+def _sig(title):
+    return set(w for w in re.findall(r"[a-z0-9']+", title.lower()) if len(w) > 2 and w not in NEWS_STOP)
+
+
+def vegas_news(prior_items):
+    raw = []
+
+    def run(q):
+        label, query, local = q
+        items = pp._fetch_rss(label, gn(query))
+        return [(ts, t, l, s, local, label) for ts, t, l, s, _dom, _n in items]
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        for res in ex.map(run, NEWS_QUERIES):
+            raw.extend(res)
+    STATS["news raw"] = len(raw)
+    cutoff = NOW - 7 * 86400
+    kept, sigs, why = [], [], {}
+    cand = [(ts, t, l, s, local) for ts, t, l, s, local, _lab in raw if ts >= cutoff]
+    for it in prior_items or []:
+        if it.get("ts", 0) >= cutoff:
+            cand.append((it["ts"], it["t"], it["u"], it.get("s", ""), it.get("local", False)))
+    cand.sort(key=lambda x: -x[0])
+    for ts, title, link, src, local in cand:
+        t = pp.strip_source(htmllib.unescape(title or "")).strip()
+        if len(t) < 24:
+            continue
+        fb = bool(TAB_RULES[0][1].search(t))
+        if not fb:
+            if pp.why_promo(t, src or ""):
+                why["promo"] = why.get("promo", 0) + 1
+                continue
+            if _spam(t) or OFFTOPIC_RX.search(t):
+                why["off-topic"] = why.get("off-topic", 0) + 1
+                continue
+            if not VEGAS_STRICT.search(t) and not (local and VENUE_RX.search(t)):
+                why["not Vegas"] = why.get("not Vegas", 0) + 1
+                continue
+            if not TOPIC_RX.search(t) and not VENUE_RX.search(t):
+                why["not a concierge topic"] = why.get("not a concierge topic", 0) + 1
+                continue
+        s = _sig(t)
+        dup = False
+        for i, s2 in enumerate(sigs):
+            if s and s2 and len(s & s2) / max(1, len(s | s2)) >= 0.5:
+                kept[i]["n"] = kept[i].get("n", 1) + 1
+                dup = True
+                break
+        if dup:
+            continue
+        tab = next((name for name, rx in TAB_RULES if rx.search(t)), "More Vegas")
+        item = {"t": t, "u": link, "s": src, "ts": int(ts), "tab": tab}
+        if fb:
+            item["fb"] = 1
+        if local:
+            item["local"] = True
+        kept.append(item)
+        sigs.append(s)
+    kept.sort(key=lambda x: (-x.get("fb", 0) if x["ts"] > NOW - 3 * 86400 else 0, -x["ts"]))
+    STATS["news kept"] = len(kept)
+    STATS["news filtered"] = why
+    return kept[:320]
+
+
+BUZZ_RX = re.compile(r"sold[- ]out|sells? out|selling fast|added? (?:a )?(?:second|third|fourth|new|more|another) "
+                     r"(?:show|date|night)|adds? (?:more |new )?(?:shows|dates|nights)|due to (?:popular|overwhelming|high) "
+                     r"demand|extends? (?:residency|run)|extra (?:show|date)", re.I)
+
+
+def buzz_marks(events, news_items):
+    hits = 0
+    heads = [(n["t"], n["ts"]) for n in news_items if BUZZ_RX.search(n["t"]) and n["ts"] > NOW - 21 * 86400]
+    if not heads:
+        return 0
+    for e in events:
+        tk = [w for w in tokens(e["t"]) if len(w) > 2][:4]
+        if not tk or len("".join(tk)) < 5:
+            continue
+        for h, _ts in heads:
+            hl = h.lower()
+            if all(re.search(r"\b%s\b" % re.escape(w), hl) for w in tk):
+                e["buzz"] = "Sold out reported" if re.search(r"sold[- ]out|sells? out", h, re.I) else "High demand reported"
+                hits += 1
+                break
+    return hits
+
+
+# ───────────────────────── 5. Build ─────────────────────────
+def main():
+    t0 = time.time()
+    log("[BleauRadar bot] " + datetime.now(timezone.utc).isoformat())
+    os.makedirs(DATA, exist_ok=True)
+    prior_ev = load_json("events.json", {})
+    prior_news = load_json("news.json", {})
+    seen = load_json("seen.json", {})
+
+    def safe(name, fn, default):
+        try:
+            return fn()
+        except Exception as e:
+            ERRORS[name] = str(e)[:160]
+            log("  [ERROR] %s: %s" % (name, e))
+            return default
+
+    vg = safe("Party Portal Vegas scrapers", pp.scrape_vegas_all, [])
+    STATS["Party Portal Vegas scrapers"] = len(vg)
+    cur = safe("Party Portal curated", lambda: pp.lv_curated_events(NOW, vg), [])
+    fests = safe("festivals", lambda: [f for f in pp.festivals_json(NOW) if f.get("region") == "vegas"], [])
+    for f in fests:
+        f.setdefault("artist", f.get("name") or f.get("title") or "")
+    fbev = safe("Fontainebleau calendar", fb_calendar, [])
+    tmev, tm_onsale = safe("Ticketmaster", ticketmaster_vegas, ([], []))
+    log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d"
+        % (len(vg), len(cur), len(fests), len(fbev), len(tmev)))
+
+    pp_list = [e for e in vg + cur + fests if e.get("region", "vegas") == "vegas"]
+    safe("ticket marks", lambda: pp.lv_ticket_marks(pp_list), None)
+    events = merge([from_pp(e) for e in pp_list] + fbev + tmev)
+    events = [e for e in events if max(e["ts"], e.get("end", 0)) >= NOW - 43200
+              and e["ts"] <= NOW + HORIZON_DAYS * 86400]
+
+    since = int(seen.get("__since__") or NOW)          # the first build: nothing it found is "just announced"
+    for e in events:
+        k = "%s|%s|%s" % (norm(e["t"])[:40], norm(e["v"])[:20], e["d"])
+        if k not in seen:
+            seen[k] = NOW
+        if seen[k] > since + 3600 and seen[k] > NOW - 5 * 86400:
+            e["new"] = 1
+    seen = {k: v for k, v in seen.items() if v > NOW - 400 * 86400}
+    seen["__since__"] = since
+
+    onsale = safe("on-sale feeds", lambda: pp.build_onsale((prior_ev or {}).get("onsale") or []), [])
+    allsale, keys = [], set()
+    generic = {"tickets", "ticket", "presale", "pre sale", "on sale", "onsale", "las vegas", "vegas", "show", "shows",
+               "concert", "concerts", "event", "events", "new", "announcement", "tour", "residency"}
+    for a in (onsale or []) + tm_onsale:
+        nm = norm(a.get("artist") or a.get("event") or "")
+        if not nm or nm in generic:               # a headline with no act in it ("TICKETS ON SALE FOR ...") is not an alert
+            continue
+        k = (nm[:30], a.get("onsale_date"), a.get("kind"))
+        if k in keys or not a.get("onsale_ts") or a["onsale_ts"] < NOW - 86400:
+            continue
+        keys.add(k)
+        allsale.append(a)
+    allsale.sort(key=lambda a: a["onsale_ts"])
+
+    news = safe("news", lambda: vegas_news((prior_news or {}).get("items") or []), [])
+    STATS["buzz marks"] = buzz_marks(events, news or (prior_news or {}).get("items") or [])
+
+    if len(events) >= 60:
+        write_json("events.json", {"updated": int(time.time()), "horizon_days": HORIZON_DAYS, "count": len(events),
+                                   "onsale": allsale, "events": events}, lines_key="events")
+        log("[OK] events.json: %d events, %d on-sale alerts" % (len(events), len(allsale)))
+    else:
+        log("[KEEP] only %d events parsed - events.json left unchanged" % len(events))
+    if news:
+        write_json("news.json", {"updated": int(time.time()), "tabs": NEWS_TABS, "items": news}, lines_key="items")
+        log("[OK] news.json: %d stories" % len(news))
+    else:
+        log("[KEEP] no news passed - news.json left unchanged")
+    write_json("seen.json", seen)
+
+    def within(days):
+        return sum(1 for e in events if e["ts"] <= NOW + days * 86400)
+    kinds = {}
+    for e in events:
+        kinds[e.get("gr") or e.get("ty") or "?"] = kinds.get(e.get("gr") or e.get("ty") or "?", 0) + 1
+    write_json("health.json", {
+        "built_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "build_seconds": round(time.time() - t0, 1),
+        "events": len(events), "next_7_days": within(7), "next_30_days": within(30), "next_90_days": within(90),
+        "fontainebleau_events": sum(1 for e in events if e.get("fb")),
+        "venues": len(set(e["v"] for e in events)), "by_group": kinds,
+        "onsale_alerts": len(allsale), "news": len(news or []),
+        "ticketmaster_key": bool(TM_KEY), "sources": STATS, "party_portal_sources": dict(pp.CAL_STATS),
+        "errors": ERRORS,
+    })
+    log("[Done] %.1f s" % (time.time() - t0))
+
+
+if __name__ == "__main__":
+    main()

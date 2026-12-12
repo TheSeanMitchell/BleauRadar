@@ -1,0 +1,489 @@
+/* BleauRadar · core.js
+   Dates (always Las Vegas time), data loading, the merge of the desk's own lists
+   with the live listings, and the sell-out estimate.  No dependencies. */
+'use strict';
+window.BR = window.BR || {};
+(function (BR) {
+  /* ---------- text & links ---------- */
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ESC[c]);
+  const safeUrl = u => {
+    if (!u) return '';
+    try { const x = new URL(String(u), location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; }
+    catch (e) { return ''; }
+  };
+  const fold = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const uniq = a => Array.from(new Set(a));
+
+  /* ---------- dates: plain 'YYYY-MM-DD' strings on the Las Vegas calendar ---------- */
+  const TZ = 'America/Los_Angeles';
+  const pad = n => String(n).padStart(2, '0');
+  const iso = (y, m, d) => y + '-' + pad(m) + '-' + pad(d);
+  const utc = ds => { const p = String(ds).split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); };
+  const fromUTC = t => iso(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+  const addDays = (ds, n) => { const t = utc(ds); t.setUTCDate(t.getUTCDate() + n); return fromUTC(t); };
+  const dow = ds => utc(ds).getUTCDay();
+  const diffDays = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
+  const days = (a, b) => { const out = []; for (let d = a; d <= b && out.length < 400; d = addDays(d, 1)) out.push(d); return out; };
+  const monthEnd = ds => { const t = utc(ds); return fromUTC(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0))); };
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const WDL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MOL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const fmtDay = ds => { const t = utc(ds); return WD[t.getUTCDay()] + ', ' + MO[t.getUTCMonth()] + ' ' + t.getUTCDate(); };
+  const fmtShort = ds => { const t = utc(ds); return MO[t.getUTCMonth()] + ' ' + t.getUTCDate(); };
+  const fmtChip = ds => { const t = utc(ds); return WD[t.getUTCDay()] + ' ' + (t.getUTCMonth() + 1) + '/' + t.getUTCDate(); };
+  const fmtLong = ds => { const t = utc(ds); return WDL[t.getUTCDay()] + ', ' + MOL[t.getUTCMonth()] + ' ' + t.getUTCDate() + ', ' + t.getUTCFullYear(); };
+  const fmtMonth = ds => { const t = utc(ds); return MOL[t.getUTCMonth()] + ' ' + t.getUTCFullYear(); };
+  const PARTS = new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+  function lvParts(date) {
+    const o = {};
+    PARTS.formatToParts(date || new Date()).forEach(p => { o[p.type] = p.value; });
+    return { y: +o.year, m: +o.month, d: +o.day, hh: (+o.hour) % 24, mi: +o.minute };
+  }
+  const today = () => { const p = lvParts(); return iso(p.y, p.m, p.d); };
+  const tsDate = ts => { const p = lvParts(new Date(ts * 1000)); return iso(p.y, p.m, p.d); };
+  const tsTime = ts => { const p = lvParts(new Date(ts * 1000)); return to12(pad(p.hh) + ':' + pad(p.mi)); };
+  const rangeTxt = (a, b) => (!b || a === b) ? fmtDay(a) : fmtDay(a) + ' – ' + fmtDay(b);
+
+  /* ---------- show times ---------- */
+  const TRX = /(\d{1,2})(?::(\d{2}))?\s*([AaPp])\.?[Mm]?/;
+  function mins(tm) {               // minutes after midnight; small hours count as the same night
+    const m = TRX.exec(tm || ''); if (!m) return -1;
+    let v = (+m[1] % 12) * 60 + (+m[2] || 0) + (/p/i.test(m[3]) ? 720 : 0);
+    return v < 300 ? v + 1440 : v;
+  }
+  function to24(tm) { const m = TRX.exec(tm || ''); if (!m) return ''; return pad((+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)) + ':' + pad(+m[2] || 0); }
+  function to12(hm) {
+    if (!hm || !/^\d{1,2}:\d{2}/.test(hm)) return '';
+    const p = hm.split(':'), h = +p[0];
+    return ((h % 12) || 12) + ':' + p[1].slice(0, 2) + ' ' + (h >= 12 ? 'PM' : 'AM');
+  }
+  const splitTimes = tm => String(tm || '').split(/\s*(?:&|,|\/|\band\b)\s*/).map(s => s.trim()).filter(s => TRX.test(s));
+
+  /* The desk guide prints times like "*4:30pm & 7pm*, 9pm" — starred times are tentative. */
+  function guideTimes(s) {
+    if (!s || /^\s*off\s*$/i.test(s)) return [];
+    const out = [], rx = /\*|(\d{1,2})(?::(\d{2}))?\s*([ap])?m?/gi; let star = false, m;
+    while ((m = rx.exec(s))) {
+      if (m[0] === '*') { star = !star; continue; }
+      out.push({ h: +m[1], mi: +(m[2] || 0), ap: (m[3] || '').toLowerCase(), tent: star });
+    }
+    let last = 'p';
+    for (let i = out.length - 1; i >= 0; i--) { if (out[i].ap) last = out[i].ap; else out[i].ap = last; }
+    const seen = new Set();
+    return out.filter(x => x.h >= 1 && x.h <= 12)
+      .map(x => ({ t: x.h + ':' + pad(x.mi) + ' ' + (x.ap === 'a' ? 'AM' : 'PM'), tent: x.tent }))
+      .filter(x => !seen.has(x.t) && seen.add(x.t))
+      .sort((a, b) => mins(a.t) - mins(b.t));
+  }
+  function parseDark(s) {
+    const set = new Set();
+    String(s || '').split(/[;,]/).forEach(p => {
+      const r = /(\d+)\s*[-–]\s*(\d+)/.exec(p);
+      if (r) { for (let i = +r[1]; i <= +r[2]; i++) set.add(i); }
+      else if (/\d/.test(p)) set.add(parseInt(p, 10));
+    });
+    return set;
+  }
+
+  /* ---------- where things are ---------- */
+  const FB_RX = /fontainebleau|bleau ?live|\bliv\b|oasis ice rink|\bazul\b|nowhere lounge|bleau bar|bleau isle|\bcollins\b/i;
+  const isFBVenue = s => FB_RX.test(s || '');
+  const PROPS = [
+    ['Fontainebleau', 'Fontainebleau', FB_RX],
+    ['Sphere', 'Center Strip', /\bsphere\b/i],
+    ['Allegiant Stadium', 'South Strip', /allegiant/i],
+    ['T-Mobile Arena', 'South Strip', /t-?mobile arena/i],
+    ['Resorts World', 'North Strip', /resorts world|\bzouk\b|\bayu\b/i],
+    ['Wynn / Encore', 'North Strip', /\bwynn\b|\bencore\b|^xs\b|\bxs nightclub|\bdelilah\b/i],
+    ['Sahara', 'North Strip', /\bsahara\b|magic mike/i],
+    ['The STRAT', 'North Strip', /\bstrat\b|stratosphere/i],
+    ['Circus Circus', 'North Strip', /circus circus|adventuredome/i],
+    ['Westgate', 'Off-Strip', /westgate/i],
+    ['Las Vegas Convention Center', 'Off-Strip', /convention center|\blvcc\b/i],
+    ['Venetian / Palazzo', 'Center Strip', /venetian|palazzo|\btao\b|voltaire|atomic saloon/i],
+    ['Treasure Island', 'Center Strip', /treasure island|myst[eè]re/i],
+    ['Caesars Palace', 'Center Strip', /caesars palace|colosseum|absinthe|\bomnia\b/i],
+    ['Bellagio', 'Center Strip', /bellagio|\bo theat/i],
+    ['The Cosmopolitan', 'Center Strip', /cosmopolitan|\bcosmo\b|marquee|the chelsea/i],
+    ['Aria / Park MGM', 'Center Strip', /\baria\b|park mgm|dolby live|on the record|\bjewel\b/i],
+    ['Horseshoe / Flamingo / LINQ', 'Center Strip', /horseshoe|flamingo|\blinq\b|harrah|brooklyn bowl|jimmy kimmel|high roller/i],
+    ['Paris Las Vegas', 'Center Strip', /\bparis\b/i],
+    ['Planet Hollywood', 'Center Strip', /planet hollywood|zappos theat|bakkt|\bv theat|saxe theat|miracle mile|sin city theat/i],
+    ['MGM Grand', 'South Strip', /mgm grand|k[aà] theat|hakkasan|wet republic|copperfield|garden arena/i],
+    ['New York-New York', 'South Strip', /new york.new york|\bnyny\b/i],
+    ['Excalibur', 'South Strip', /excalibur|thunder from down under|tournament of kings/i],
+    ['Luxor', 'South Strip', /\bluxor\b|blue man|carrot top|fantasy theat/i],
+    ['Mandalay Bay', 'South Strip', /mandalay|michelob ultra arena|house of blues|michael jackson one|\bmj one\b/i],
+    ['AREA15', 'Off-Strip', /area ?15|omega mart|john wick/i],
+    ['Palms', 'Off-Strip', /\bpalms\b|pearl concert/i],
+    ['Rio', 'Off-Strip', /\brio\b/i],
+    ['Virgin Hotels', 'Off-Strip', /virgin hotels?|theater at virgin/i],
+    ['Orleans / South Point', 'Off-Strip', /orleans|south point/i],
+    ['Thomas & Mack / UNLV', 'Off-Strip', /thomas ?& ?mack|\bunlv\b|cox pavilion/i],
+    ['Downtown & Fremont', 'Downtown', /fremont|\bcirca\b|golden nugget|\bplaza\b|el cortez|downtown grand|\bthe d\b|binion|four queens|golden gate|smith center|legacy club|stadium swim|container park|arts district/i],
+    ['Summerlin & Red Rock', 'Summerlin', /red rock (casino|resort)|durango|las vegas ballpark|summerlin/i],
+    ['Henderson', 'Henderson', /henderson|green valley ranch|\bm resort\b|lee'?s family forum|dollar loan center|sunset station/i],
+  ];
+  const AREAS = ['Fontainebleau', 'North Strip', 'Center Strip', 'South Strip', 'Downtown', 'Off-Strip', 'Summerlin', 'Henderson', 'Day trip'];
+  function propOf() {
+    for (let i = 0; i < arguments.length; i++) {
+      const n = arguments[i]; if (!n) continue;
+      for (const p of PROPS) if (p[2].test(n)) return { prop: p[0], area: p[1] };
+    }
+    return { prop: '', area: '' };
+  }
+
+  /* ---------- vocabulary ---------- */
+  const CATS = [
+    ['concert', 'Concerts'], ['headliner', 'Headliners & Residencies'], ['cirque', 'Cirque du Soleil'],
+    ['production', 'Production Shows & Musicals'], ['comedy', 'Comedy'], ['magic', 'Magic & Mentalism'],
+    ['tribute', 'Tribute Shows'], ['sports', 'Sports'], ['nightlife', 'Nightclubs & Lounges'],
+    ['dayclub', 'Pool & Dayclubs'], ['holiday', 'Holiday & Seasonal'], ['festival', 'Festivals & Special Events'],
+    ['attraction', 'Exhibits & Experiences'], ['adult', 'Adults Only · Burlesque & Revues'],
+  ];
+  const CAT_LABEL = Object.fromEntries(CATS);
+  const GUESTS = [
+    ['first-timer', 'First time in Vegas'], ['first-fb', 'First stay at Fontainebleau'], ['veteran', 'Vegas veteran'],
+    ['couple-young', 'Young couple'], ['couple-mid', 'Middle-aged couple'], ['couple-older', 'Older couple · seniors'],
+    ['romance', 'Date night & romance'], ['engaged', 'Proposal · engaged'], ['newlyweds', 'Newlyweds · honeymoon'], ['anniversary', 'Anniversary'],
+    ['bachelor', 'Bachelor party'], ['bachelorette', 'Bachelorette party'], ['guys', "Guys' night"], ['ladies', "Ladies' night"], ['party', 'Party crowd'],
+    ['family', 'Family with kids'], ['teens', 'Teens'], ['group', 'Large group'], ['business', 'Business · convention'],
+    ['vip', 'High spender · VIP'], ['budget', 'Budget-minded'], ['sports', 'Sports fan'], ['active', 'Athletic · active'],
+    ['thrill', 'Thrill seeker'], ['music', 'Music lover'], ['foodie', 'Foodie'], ['culture', 'Arts & culture'],
+    ['relax', 'Relax & recharge'], ['photo', 'Photo spots'], ['access', 'Easy mobility'], ['lgbtq', 'LGBTQ+'],
+  ];
+  const GUEST_LABEL = Object.fromEntries(GUESTS);
+  const CAT_G = {   // who a live listing suits, when the listing itself does not say
+    concert: ['music', 'couple-young', 'couple-mid', 'group', 'guys', 'ladies', 'veteran', 'first-timer'],
+    headliner: ['music', 'couple-mid', 'couple-older', 'first-timer', 'veteran', 'vip', 'romance'],
+    cirque: ['first-timer', 'family', 'couple-mid', 'couple-older', 'culture', 'romance', 'vip'],
+    production: ['first-timer', 'couple-mid', 'couple-older', 'family', 'group', 'culture'],
+    comedy: ['couple-young', 'couple-mid', 'group', 'guys', 'ladies', 'bachelor', 'bachelorette', 'budget', 'veteran', 'business'],
+    magic: ['family', 'first-timer', 'couple-mid', 'couple-older', 'teens', 'group'],
+    tribute: ['couple-mid', 'couple-older', 'music', 'budget', 'veteran', 'group'],
+    adult: ['bachelor', 'bachelorette', 'ladies', 'guys', 'party', 'couple-young', 'group'],
+    sports: ['sports', 'guys', 'group', 'family', 'business', 'veteran'],
+    nightlife: ['party', 'bachelor', 'bachelorette', 'guys', 'ladies', 'couple-young', 'vip', 'group'],
+    dayclub: ['party', 'bachelor', 'bachelorette', 'guys', 'ladies', 'couple-young', 'vip', 'group'],
+    holiday: ['family', 'couple-young', 'couple-mid', 'romance', 'first-timer', 'group'],
+    festival: ['group', 'music', 'couple-young', 'first-timer', 'veteran'],
+    attraction: ['family', 'first-timer', 'group', 'teens', 'culture', 'budget'],
+  };
+  const RX = {
+    cirque: /cirque|^["“]?o["”]?$|\bk[aà]\b|myst[eè]re|michael jackson one|\bmj one\b|mad apple/i,
+    magic: /magic|magician|illusion|mentalis|criss angel|mat franco|shin lim|penn ?& ?teller|copperfield|mac king|nathan burton|\bpiff\b|now you see me|mind ?2 ?mind|hypno/i,
+    tribute: /tribute|purple reign|\bmj live\b|rat pack|carpenters|piano man|soul of motown|king comes home|\belvis\b|beatles|fab four|bee gees|\babba\b|legends in concert/i,
+    comedy: /comedy|comedian|stand-?up|\blaugh|improv|\broast\b/i,
+    adult: /burlesque|strips? back|male revue|chippendales|thunder from down under|magic mike|x burlesque|\bfantasy\b|absinthe|\brouge\b|zombie burlesque|atomic saloon|topless/i,
+    holiday: /christmas|holiday|santa|nutcracker|new year|\bnye\b|hanukkah|winter wonderland|ice rink|countdown|lunar new year|valentine/i,
+  };
+  function catOf(e) {
+    const g = e.gr || '', ty = e.ty || '', t = e.t || '';
+    if (g === 'sports' || ty === 'sports') return 'sports';
+    if (g === 'nightclub' || g === 'lounge' || ty === 'club' || ty === 'lounge') return 'nightlife';
+    if (g === 'dayclub' || ty === 'pool') return 'dayclub';
+    if (g === 'adult' || RX.adult.test(t)) return 'adult';
+    if (g === 'comedy') return 'comedy';
+    if (g === 'festival' || g === 'special' || g === 'culinary' || g === 'wellness' || ty === 'festival' || ty === 'special') return RX.holiday.test(t) ? 'holiday' : 'festival';
+    if (g === 'attraction') return 'attraction';
+    if (g === 'headliner' || ty === 'residency' || ty === 'sphere') return 'headliner';
+    if (g === 'concert' || ty === 'concert' || ty === 'arena' || ty === 'stadium') return RX.holiday.test(t) ? 'holiday' : 'concert';
+    if (RX.cirque.test(t)) return 'cirque';
+    if (RX.magic.test(t)) return 'magic';
+    if (RX.tribute.test(t)) return 'tribute';
+    if (RX.comedy.test(t)) return 'comedy';
+    if (RX.holiday.test(t)) return 'holiday';
+    return 'production';
+  }
+
+  /* ---------- the same show under two names ---------- */
+  const STOP = new Set(('the a an by of and at in on with live show shows las vegas lv presents presented starring featuring feat ft ' +
+    'cirque du soleil tickets ticket tour residency concert experience official night nights vs 2026 2027').split(' '));
+  const toks = t => fold(t).replace(/[’'"“”]/g, '').replace(/&/g, ' and ').split(/[^a-z0-9+]+/).filter(w => w && !STOP.has(w));
+  function sameName(a, b) {
+    if (!a.length || !b.length) return false;
+    const A = new Set(a), B = new Set(b);
+    const s = A.size <= B.size ? A : B, l = s === A ? B : A;
+    for (const w of s) if (!l.has(w)) return false;
+    if (s.size === l.size) return true;
+    return s.size >= 2 || [...s].join('').length >= 5;
+  }
+  const propOk = (a, b) => !a.prop || !b.prop || a.prop === b.prop;
+
+  /* ---------- the sell-out estimate (transparent, explainable) ---------- */
+  const CAT_BASE = { sports: 30, headliner: 24, concert: 20, festival: 16, holiday: 12, comedy: 12, cirque: 12, magic: 10, nightlife: 10, production: 8, dayclub: 6, adult: 6, tribute: 5, attraction: 0 };
+  const PEAKS = [
+    { from: '2026-12-03', to: '2026-12-12', pts: 6, why: 'NFR week: the city is full' },
+    { from: '2026-12-24', to: '2027-01-01', pts: 12, why: 'Holiday peak, Christmas to New Year' },
+    { from: '2027-02-05', to: '2027-02-07', pts: 4, why: 'Lunar New Year weekend' },
+    { from: '2027-02-12', to: '2027-02-14', pts: 6, why: "Valentine's weekend" },
+  ];
+  function score(o, cnt) {
+    let s = CAT_BASE[o.cat] != null ? CAT_BASE[o.cat] : 8;
+    const why = [], add = (p, w) => { s += p; if (w) why.push(w); };
+    if (o.buzz && /sold out/i.test(o.buzz)) add(40, 'Reported sold out in the news: check resale and waitlists');
+    else if (o.buzz) add(22, 'High demand reported in the news');
+    if (o.top) add(14, o.gid ? 'On the desk show guide' : 'Top-tier act or event');
+    if (o.major) add(8, 'Major headliner or venue');
+    if (o.prop === 'Sphere') add(8, 'Sphere shows sell quickly');
+    const n = cnt[o.k] || 1;
+    if (!o.ongoing && n <= 2) add(16, n === 1 ? 'One date only' : 'Only two dates');
+    else if (!o.ongoing && n <= 6) add(8, 'Limited run: ' + n + ' dates');
+    else if (n >= 40) add(-6, 'Plays most nights');
+    const wd = dow(o.d);
+    if (wd === 5 || wd === 6) add(8, wd === 5 ? 'Friday night' : 'Saturday night');
+    PEAKS.forEach(p => { if (o.d >= p.from && o.d <= p.to) add(p.pts, p.why); });
+    if (o.d.slice(5) === '12-31') add(8, "New Year's Eve");
+    if (o.isNew) add(5, 'Just announced: early demand');
+    if (o.tent) add(-4, 'Tentative performance');
+    if (o.free) s = Math.min(s, 20);
+    s = Math.max(0, Math.min(100, s));
+    o.score = s; o.why = why; o.level = s >= 58 ? 4 : s >= 40 ? 3 : s >= 24 ? 2 : 1;
+  }
+
+  /* ---------- building one list of everything that happens on a date ---------- */
+  const SEL_RX = /\s+[—–-]\s+select dates$/i;
+  const base = () => ({ k: '', t: '', v: '', h: '', prop: '', area: '', d: '', tm: '', cat: 'festival', age: '', fb: false, top: false,
+    bravo: false, major: false, g: [], tags: [], u: '', tmu: '', src: '', note: '', isNew: false, buzz: '', tent: false, tents: null,
+    sel: false, ongoing: '', free: false, feat: null, alt: null });
+  function fromScraped(e, pp) {
+    const cat = catOf(e), fb = !!e.fb || isFBVenue(e.v);
+    return Object.assign(base(), {
+      k: 's:' + toks(e.t).join(' ') + '|' + (fb ? 'Fontainebleau' : pp.prop || fold(e.v)),
+      t: e.t, v: e.v || '', prop: fb ? 'Fontainebleau' : pp.prop || e.v || '', area: fb ? 'Fontainebleau' : pp.area, d: e.d, tm: e.tm || '',
+      cat, age: cat === 'adult' ? '18+' : (cat === 'nightlife' || cat === 'dayclub') ? '21+' : '', fb, top: e.ty === 'sphere', major: !!e.major,
+      g: CAT_G[cat] || [], u: e.u || '', tmu: e.tmu || '', src: e.src || '', isNew: !!e.new, buzz: e.buzz || '', free: /\bfree\b/i.test(e.t || ''),
+      img: e.img || '',
+    });
+  }
+  function absorb(o, e, tk, own) {
+    if (e.u && e.u !== o.u) {
+      if (!o.u) o.u = e.u;
+      else { o.alt = o.alt || []; if (o.alt.length < 3 && !o.alt.some(a => a.u === e.u)) o.alt.push({ u: e.u, s: e.src || 'Listing' }); }
+    }
+    if (e.tmu) o.tmu = e.tmu;
+    if (e.buzz) o.buzz = e.buzz;
+    if (e.new) o.isNew = true;
+    if (e.major) o.major = true;
+    if (e.fb) o.fb = true;
+    if (!o.tm && e.tm) o.tm = e.tm;
+    if (o.cat === 'comedy' && tk.length > own.length && e.t !== o.t) { o.feat = o.feat || []; if (!o.feat.includes(e.t)) o.feat.push(e.t); }
+    o.srcs = uniq((o.srcs || [o.src]).concat(e.src ? [e.src] : []));
+  }
+  const nameRx = list => {
+    const xs = (list || []).map(s => fold(s).trim()).filter(Boolean).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    return xs.length ? new RegExp('(^|[^a-z0-9])(' + xs.join('|') + ')($|[^a-z0-9])') : null;
+  };
+
+  BR.build = function () {
+    const D = BR.D || {}, T = today(), from = addDays(T, -1), horizon = addDays(T, 200);
+    const cfg = D.config || {}, topRx = nameRx(cfg.top_names), bravoRx = nameRx(cfg.bravo_names);
+    const occ = []; let seq = 0;
+    const push = o => { o.id = 'o' + (seq++); occ.push(o); return o; };
+
+    // 1 · the desk show guide: authoritative for its month, every listed show is gold and sold through BRAVO
+    const guide = D.guide || {}, G = guide.shows || [], gm = guide.month || '';
+    const gFirst = gm ? gm + '-01' : '', gLast = gm ? monthEnd(gFirst) : '';
+    const gIdx = G.map(s => ({ s, tk: toks(s.t), pp: propOf(s.h, s.v) }));
+    const gOcc = new Map();
+    if (gm) gIdx.forEach(gi => {
+      const s = gi.s, dark = parseDark(s.dark);
+      days(gFirst > from ? gFirst : from, gLast).forEach(d => {
+        if (dark.has(+d.slice(8))) return;
+        const raw = (s.w || [])[(dow(d) + 6) % 7], tt = guideTimes(raw);
+        if (!tt.length) return;
+        gOcc.set(s.id + '|' + d, push(Object.assign(base(), {
+          k: 'g:' + s.id, gid: s.id, t: s.t, v: s.v, h: s.h, prop: gi.pp.prop || s.h, area: gi.pp.area, d,
+          tm: tt.map(x => x.t).join(' & '), tents: tt.map(x => x.tent), tent: tt.every(x => x.tent), raw,
+          cat: s.cat, age: s.age || '', top: true, bravo: true, fb: isFBVenue(s.v + ' ' + s.h),
+          g: s.g || [], tags: s.tags || [], u: s.u || '', src: 'Desk show guide',
+        })));
+      });
+    });
+
+    // 2 · the desk's dated notes (sports, Sphere, Fontainebleau programmes, holidays)
+    const C = (D.curated && D.curated.events) || [];
+    const cByDate = new Map(), cRuns = [];
+    C.forEach((c, i) => {
+      const pp = propOf(c.h, c.v), tk = toks(c.t);
+      // one key per show and property, so separate desk notes for the same show (single nights, runs) share one card
+      const cfb = !!c.fb || isFBVenue((c.v || '') + ' ' + (c.h || ''));
+      const ck = 'c:' + toks(c.t.replace(SEL_RX, '')).join(' ') + '|' + (cfb ? 'Fontainebleau' : pp.prop || fold(c.v || c.h || ''));
+      const mk = d => push(Object.assign(base(), {
+        k: ck, cid: i, t: c.t, v: c.v || '', h: c.h || '', prop: pp.prop || c.h || c.v || '', area: pp.area, d,
+        tm: c.tm || '', cat: c.cat || 'festival', age: c.age || '', fb: cfb,
+        top: !!c.top, bravo: !!c.bravo, g: c.g || [], tags: c.tags || [], u: c.u || '', src: c.src || 'Desk notes', note: c.note || '',
+        sel: !!c.sel, ongoing: (!c.d && c.from && !c.weekly && !c.sel) ? c.to : '', free: (c.tags || []).includes('free'),
+      }));
+      if (c.d) {
+        if (c.d >= from) { const o = mk(c.d); if (!cByDate.has(c.d)) cByDate.set(c.d, []); cByDate.get(c.d).push({ o, tk, pp }); }
+        return;
+      }
+      if (!c.from || !c.to) return;
+      let ds = days(c.from > from ? c.from : from, c.to);
+      if (c.weekly) ds = ds.filter(d => c.weekly.includes(WD[dow(d)].toLowerCase()));
+      cRuns.push({ i, ck, c, tk, pp, made: ds.map(mk), covered: false });
+    });
+
+    // 3 · the live listings, folded into the desk's entries wherever they are the same show
+    const E = (D.events && D.events.events) || [];
+    E.forEach(e => {
+      if (!e.d || e.d < from || e.d > horizon) return;
+      const tk = toks(e.t), pp = propOf(e.v);
+      const gi = gIdx.find(g => sameName(tk, g.tk) && propOk(pp, g.pp));
+      if (gi) {
+        if (gm && e.d >= gFirst && e.d <= gLast) { const o = gOcc.get(gi.s.id + '|' + e.d); if (o) absorb(o, e, tk, gi.tk); return; }
+        push(Object.assign(fromScraped(e, pp), {
+          k: 'g:' + gi.s.id, gid: gi.s.id, t: gi.s.t, v: gi.s.v, h: gi.s.h, prop: gi.pp.prop || gi.s.h, area: gi.pp.area || pp.area,
+          cat: gi.s.cat, age: gi.s.age || '', top: true, bravo: true, g: gi.s.g || [], tags: gi.s.tags || [], u: gi.s.u || e.u || '',
+          fb: isFBVenue(gi.s.v + ' ' + gi.s.h),
+        }));
+        return;
+      }
+      const same = (cByDate.get(e.d) || []).find(x => sameName(tk, x.tk) && propOk(pp, x.pp));
+      if (same) { absorb(same.o, e, tk, same.tk); return; }
+      const run = cRuns.find(r => e.d >= r.c.from && e.d <= r.c.to && sameName(tk, r.tk) && propOk(pp, r.pp));
+      if (run) {
+        const c = run.c, hit = run.made.find(o => o.d === e.d);
+        if (c.sel) run.covered = true;
+        if (hit) { hit.real = true; hit.sel = false; absorb(hit, e, tk, run.tk); return; }
+        push(Object.assign(fromScraped(e, pp), {
+          k: run.ck, cid: run.i, t: c.t.replace(SEL_RX, ''), top: !!c.top, bravo: !!c.bravo,
+          fb: !!c.fb || !!e.fb, g: c.g || [], tags: c.tags || [], cat: c.cat || 'festival', note: c.note || '', real: true,
+        }));
+        return;
+      }
+      const o = push(fromScraped(e, pp)), ft = fold(e.t);
+      if (topRx && topRx.test(ft)) o.top = true;
+      if (bravoRx && bravoRx.test(ft)) o.bravo = true;
+      if (e.end && e.ts && e.end - e.ts > 20 * 3600) {        // multi-day programmes: on every day they run
+        const last = tsDate(e.end - 60), stop = addDays(e.d, 31);
+        o.ongoing = last;
+        days(addDays(e.d, 1), [last, stop, horizon].sort()[0]).forEach(d => { push(Object.assign({}, o, { d, tm: '' })); });
+      }
+    });
+    const drop = new Set();
+    cRuns.forEach(r => { if (r.covered) r.made.forEach(o => { if (!o.real) drop.add(o.id); }); });
+    const all = occ.filter(o => !drop.has(o.id) && o.d >= from);
+    // a listing for a desk-noted show on a night the desk did not list still belongs on the same card
+    const cKeys = new Set(all.filter(o => o.k[0] === 'c').map(o => o.k.slice(2)));
+    all.forEach(o => { if (o.k[0] === 's' && cKeys.has(o.k.slice(2))) o.k = 'c:' + o.k.slice(2); });
+
+    // 4 · times, counts and the sell-out estimate
+    const dates = {};
+    all.forEach(o => {
+      o.times = splitTimes(o.tm); o.mins = mins(o.tm);
+      (dates[o.k] = dates[o.k] || new Set()).add(o.d);
+    });
+    const cnt = {}; Object.keys(dates).forEach(k => { cnt[k] = dates[k].size; });
+    all.forEach(o => score(o, cnt));
+
+    BR.occ = all;
+    BR.byId = new Map(all.map(o => [o.id, o]));
+    BR.byKey = new Map();
+    all.slice().sort(byTime).forEach(o => { if (!BR.byKey.has(o.k)) BR.byKey.set(o.k, []); BR.byKey.get(o.k).push(o); });
+    BR.attrById = new Map(((D.attractions && D.attractions.items) || []).map(a => [a.id, a]));
+    BR.dinById = new Map(((D.dining && D.dining.items) || []).map(r => [r.id, r]));
+    BR.guideById = new Map(G.map(s => [s.id, s]));
+    BR.builtFor = T;
+  };
+
+  /* ---------- filters ---------- */
+  const isAdult = o => o.cat === 'adult' || o.cat === 'nightlife' || o.cat === 'dayclub' || /18\+|21\+/.test(o.age || '');
+  const isFamily = o => !isAdult(o) && !/1[3-7]\+/.test(o.age || '') &&
+    ((o.g || []).includes('family') || ['sports', 'holiday', 'magic', 'cirque', 'attraction'].includes(o.cat) || /^(all|[0-9]\+|1[0-2]\+)$/i.test(o.age || ''));
+  const priceLevel = p => !p || /free/i.test(p) ? 0 : (String(p).match(/\$/g) || []).length;
+  function guestOk(g, F) {
+    if (!F.guests.size) return true;
+    g = g || [];
+    return F.gAll ? [...F.guests].every(x => g.includes(x)) : g.some(x => F.guests.has(x));
+  }
+  BR.passEv = function (o, F) {
+    if (o.d < F.from || o.d > F.to) return false;
+    if (F.fb && !o.fb) return false;
+    if (F.top && !o.top && !o.fb) return false;
+    if (F.bravo && !o.bravo) return false;
+    if (F.cat && o.cat !== F.cat) return false;
+    if (F.prop && o.prop !== F.prop) return false;
+    if (F.area && o.area !== F.area) return false;
+    if (F.age === 'family' && !isFamily(o)) return false;
+    if (F.age === 'noadult' && isAdult(o)) return false;
+    if (F.age === 'adult' && !isAdult(o)) return false;
+    return guestOk(o.g, F);
+  };
+  BR.passPlace = function (x, F) {          // attractions and dining
+    if (F.fb && !x.fb) return false;
+    if (F.top && !x.top && !x.fb) return false;
+    if (F.bravo && !x.bravo) return false;
+    if (F.area && x.area !== F.area) return false;
+    if (F.prop) { const p = propOf(x.h, x.n).prop || x.h; if (p !== F.prop) return false; }
+    if (F.price !== '' && priceLevel(x.price) !== +F.price) return false;
+    const adult = /18\+|21\+/.test(x.age || '') || x.kind === 'nightclub' || x.kind === 'dayclub';
+    if ((F.age === 'family' || F.age === 'noadult') && adult) return false;
+    if (F.age === 'family' && !(x.g || []).includes('family') && !/^all$/i.test(x.age || '')) return false;
+    if (F.age === 'adult' && !adult) return false;
+    return guestOk(x.g, F);
+  };
+
+  /* ---------- order ---------- */
+  const cmpD = (a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0;
+  function byRisk(a, b) { return (b.fb - a.fb) || (b.score - a.score) || cmpD(a, b) || (a.mins - b.mins) || a.t.localeCompare(b.t); }
+  function byTime(a, b) { return cmpD(a, b) || (a.mins - b.mins) || (b.fb - a.fb) || (b.score - a.score) || a.t.localeCompare(b.t); }
+  function byAZ(a, b) { return a.t.localeCompare(b.t) || cmpD(a, b) || (a.mins - b.mins); }
+  BR.sorter = () => BR.F && BR.F.sort === 'time' ? byTime : BR.F && BR.F.sort === 'az' ? byAZ : byRisk;
+  BR.groups = function (list) {           // one entry per show, carrying every date it plays
+    const m = new Map();
+    list.forEach(o => {
+      let g = m.get(o.k);
+      if (!g) m.set(o.k, g = { k: o.k, occ: [], best: o, fb: o.fb });
+      g.occ.push(o);
+      if (o.score > g.best.score) g.best = o;
+      if (o.fb) g.fb = true;
+    });
+    const out = [...m.values()];
+    out.forEach(g => g.occ.sort(byTime));
+    return out;
+  };
+  BR.groupSort = (a, b) => (b.fb - a.fb) || (b.best.score - a.best.score) || cmpD(a.occ[0], b.occ[0]) || a.best.t.localeCompare(b.best.t);
+
+  /* ---------- places: open on a given day? ---------- */
+  BR.openOn = function (x, d) {
+    if (x.season && (d < x.season.from || d > x.season.to)) return { open: false, why: 'Season ' + fmtShort(x.season.from) + ' – ' + fmtShort(x.season.to) };
+    if (x.days) {
+      const list = String(x.days).split(',').map(s => s.trim().toLowerCase());
+      if (!list.includes(WD[dow(d)].toLowerCase())) return { open: false, why: 'Closed ' + WD[dow(d)] + 's' };
+    }
+    return { open: true, why: '' };
+  };
+
+  /* ---------- holidays and city moments shown on the calendar ---------- */
+  const HOL_MD = { '12-24': 'Christmas Eve', '12-25': 'Christmas', '12-31': "New Year's Eve", '01-01': "New Year's Day", '02-14': "Valentine's Day", '03-17': "St. Patrick's Day", '05-05': 'Cinco de Mayo', '07-04': 'Independence Day', '10-31': 'Halloween' };
+  const HOL_D = { '2026-11-26': 'Thanksgiving', '2027-01-18': 'MLK Day', '2027-02-06': 'Lunar New Year', '2027-02-15': "Presidents' Day", '2027-03-28': 'Easter', '2027-05-09': "Mother's Day", '2027-05-31': 'Memorial Day' };
+  BR.holiday = d => HOL_D[d] || HOL_MD[d.slice(5)] || '';
+
+  /* ---------- data ---------- */
+  async function getJSON(name) {
+    const r = await fetch('data/' + name, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(name + ' → HTTP ' + r.status);
+    return r.json();
+  }
+  BR.load = async function () {
+    const names = ['config', 'events', 'news', 'guide', 'curated', 'attractions', 'dining', 'health'];
+    const res = await Promise.allSettled(names.map(n => getJSON(n + '.json')));
+    const D = {}; BR.loadErrors = [];
+    res.forEach((r, i) => {
+      D[names[i]] = r.status === 'fulfilled' ? r.value : null;
+      if (r.status !== 'fulfilled') { BR.loadErrors.push(names[i]); console.warn('BleauRadar: could not load', names[i], r.reason); }
+    });
+    BR.D = D;
+    return D;
+  };
+
+  Object.assign(BR, {
+    TZ, esc, safeUrl, fold, uniq, pad, iso, addDays, dow, diffDays, days, monthEnd, WD, MO, fmtDay, fmtShort, fmtChip, fmtLong, fmtMonth,
+    lvParts, today, tsDate, tsTime, rangeTxt, mins, to24, to12, splitTimes, guideTimes, isFBVenue, propOf, PROPS, AREAS,
+    CATS, CAT_LABEL, GUESTS, GUEST_LABEL, catLabel: c => CAT_LABEL[c] || 'Event', isAdult, isFamily, priceLevel, byRisk, byTime, byAZ,
+  });
+})(window.BR);
