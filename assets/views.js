@@ -29,9 +29,11 @@
     return h ? ext(h, 'BRAVO', cls, title)
       : '<button type="button" class="' + cls + '" data-act="bravo" data-t="' + esc(cleanT(t)) + '" title="' + title + ' (copies the name)">BRAVO</button>';
   }
+  // the desk books a lot through Vegas.com: open its page for this show (a search limited to vegas.com)
+  const vcHref = t => 'https://www.google.com/search?q=' + encodeURIComponent('site:vegas.com ' + cleanT(t));
   function tix(o, compact) {
     if (o.free) return o.u ? ext(safeUrl(o.u), 'Details', 'btn ghost') : '';
-    return bravoBtn(o.t, o.bravo) + ext(BR.tmHref(o), 'Ticketmaster', 'btn tm', 'Ticketmaster') +
+    return bravoBtn(o.t, o.bravo) + ext(BR.tmHref(o), 'Ticketmaster', 'btn tm', 'Ticketmaster') + ext(vcHref(o.t), 'Vegas.com', 'btn ghost', 'Find this show on Vegas.com') +
       (o.u ? ext(safeUrl(o.u), compact ? 'Site' : 'Official site', 'btn ghost', 'Official site') : '');
   }
   const iconLinks = (t, where, yt) => ext(BR.ytHref(t, yt), icon('play'), 'ic yt', 'Watch on YouTube') + ext(BR.mapHref(t, where), icon('pin'), 'ic', 'Open in Google Maps');
@@ -535,7 +537,7 @@
       (ref.note ? '<div class="m-sec"><h5>Desk note</h5><p>' + esc(ref.note) + '</p></div>' : '') + guestBlock(ref.g, ref.tags) + '</div>' +
       '<div class="m-side"><div class="m-sec m-risk"><h5>Sell-out risk' + (o ? ' · ' + esc(BR.fmtDay(o.d)) : '') + '</h5>' + BR.risk(ref, true) + '<ul>' +
       (ref.why || []).map(w => '<li>' + esc(w) + '</li>').join('') + '</ul><p class="fine">An estimate from the listings, the calendar and the news, not live inventory. Check availability before quoting.</p></div>' +
-      '<div class="m-sec m-links"><h5>Tickets &amp; links</h5>' + bravoBtn(ref.t, ref.bravo) + (ref.free ? '' : ext(BR.tmHref(ref), 'Ticketmaster', 'btn tm')) +
+      '<div class="m-sec m-links"><h5>Tickets &amp; links</h5>' + bravoBtn(ref.t, ref.bravo) + (ref.free ? '' : ext(BR.tmHref(ref), 'Ticketmaster', 'btn tm') + ext(vcHref(ref.t), 'Vegas.com', 'btn ghost', 'Find this show on Vegas.com')) +
       (ref.u ? ext(safeUrl(ref.u), 'Official site', 'btn ghost') : '') + (ref.alt || []).map(a => ext(safeUrl(a.u), esc(a.s), 'btn ghost')).join('') +
       ext(BR.ytHref(ref.t, ref.cat === 'sports' ? 'highlights' : ''), icon('play') + 'YouTube', 'btn ghost') + ext(BR.mapHref(ref.t, whereOf(ref)), icon('pin') + 'Map', 'btn ghost') + '</div>' +
       '<p class="fine">Source: ' + esc((ref.srcs || [ref.src || 'Desk show guide']).filter(Boolean).join(' · ')) + (ref.age ? ' · Ages ' + esc(ref.age) : '') + '</p></div></div>');

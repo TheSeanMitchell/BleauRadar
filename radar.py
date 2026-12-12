@@ -651,6 +651,17 @@ NEWS_QUERIES = [
     ("KTNV", 'site:ktnv.com (entertainment OR restaurant OR casino OR Strip OR events)', True),
 ]
 
+# Local newsrooms' own feeds: every story, not only what Google News picks (label, RSS address, local outlet?)
+NEWS_FEEDS = [
+    ("Las Vegas Sun", "https://lasvegassun.com/feeds/headlines/all/", True),
+    ("FOX5 Las Vegas", "https://www.fox5vegas.com/arc/outboundfeeds/rss/?outputType=xml", True),
+    ("8 News Now", "https://www.8newsnow.com/feed/", True),
+    ("KTNV", "https://www.ktnv.com/index.rss", True),
+    ("Vital Vegas", "https://www.casino.org/vitalvegas/feed/", True),
+    ("Casino.org", "https://www.casino.org/news/feed/", False),
+]
+SPANISH = set("un una en el los del para con que por inaugura celebra anuncia nuevo nueva est\u00e1 m\u00e1s a\u00f1o".split())
+
 VEGAS_STRICT = re.compile(
     r"\bvegas\b|\bthe strip\b|fremont street|fontainebleau|bellagio|caesars palace|\bwynn\b|venetian|palazzo|"
     r"\bmgm grand\b|cosmopolitan|resorts world|\bsahara las vegas\b|\bthe strat\b|circa (?:resort|las vegas)|"
@@ -678,7 +689,8 @@ TOPIC_RX = re.compile(
     r"golden knights|\bvgk\b|\baces\b|\bufc\b|boxing|\bnfr\b|rodeo|grand prix|\bf1\b|stadium|arena|convention|"
     r"airport|flights?|touris|visitors|shopping|\bspa\b|golf|helicopter|wedding|chapel|\bnba\b|\bmlb\b|athletics|"
     r"jackpot|fontainebleau|\bwynn\b|caesars|\bmgm\b|venetian|bellagio|cosmopolitan|resorts world|\bcirca\b|"
-    r"sahara|\bstrat\b|\blinq\b|luxor|mandalay|area ?15", re.I)
+    r"sahara|\bstrat\b|\blinq\b|luxor|mandalay|area ?15|traffic|road closures?|closures|detours?|monorail|"
+    r"rideshare|parking|resort fees?", re.I)
 OFFTOPIC_RX = re.compile(
     r"\b(shooting|stabb\w*|murder\w*|homicide|killed|killing|kills|gunfire|gunman|obituary|arrest\w*|charged|"
     r"sentenced|police|cops|crash|collision|fatal\w*|suspect|court|judge|trial|lawsuit|sued|election|ballot|"
@@ -724,10 +736,10 @@ def vegas_news(prior_items):
 
     def run(q):
         label, query, local = q
-        items = pp._fetch_rss(label, gn(query))
+        items = pp._fetch_rss(label, query if query.startswith("http") else gn(query))
         return [(ts, t, l, s, local, label) for ts, t, l, s, _dom, _n in items]
     with ThreadPoolExecutor(max_workers=6) as ex:
-        for res in ex.map(run, NEWS_QUERIES):
+        for res in ex.map(run, NEWS_QUERIES + NEWS_FEEDS):
             raw.extend(res)
     STATS["news raw"] = len(raw)
     cutoff = NOW - 7 * 86400
@@ -746,7 +758,7 @@ def vegas_news(prior_items):
             if pp.why_promo(t, src or ""):
                 why["promo"] = why.get("promo", 0) + 1
                 continue
-            if _spam(t) or OFFTOPIC_RX.search(t):
+            if _spam(t) or OFFTOPIC_RX.search(t) or sum(w in SPANISH for w in re.findall(r"[a-z\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1]+", t.lower())) >= 2:
                 why["off-topic"] = why.get("off-topic", 0) + 1
                 continue
             if not VEGAS_STRICT.search(t) and not (local and VENUE_RX.search(t)):
@@ -802,6 +814,37 @@ def buzz_marks(events, news_items):
 
 
 # ───────────────────────── 5. Build ─────────────────────────
+def mark_new(events, seen):
+    """"Just announced" = a date a source listed for the first time in the last 5 days. Never new: whatever a
+    source brought the first time it was read, the first build of this key scheme, a mass of keys in one run
+    (a source glitch or a renamed venue, not 400 announcements in four hours), and dates that only now came
+    inside the reading window."""
+    since = int(seen.get("__since2__") or NOW)
+    srcs = seen.get("__src__") or {}
+    old, fresh = NOW - 6 * 86400, []
+    key = lambda e: "2|%s|%s|%s" % (norm(e["t"])[:40], norm(e["v"])[:20], e["d"])
+    for e in events:
+        e.pop("new", None)            # a kept-over listing must not carry an old flag
+        src = (e.get("src") or "?").split(" \u00b7")[0].strip()[:40]
+        srcs.setdefault(src, NOW)
+        k = key(e)
+        if k not in seen:
+            quiet = e["ts"] > NOW + 170 * 86400 or srcs[src] > NOW - 12 * 3600 or since > NOW - 3600
+            seen[k] = old if quiet else NOW
+            if not quiet:
+                fresh.append(k)
+    if len(fresh) > 400:
+        for k in fresh:
+            seen[k] = old
+    for e in events:
+        if seen.get(key(e), 0) > NOW - 5 * 86400:
+            e["new"] = 1
+    STATS["just announced"] = sum(1 for e in events if e.get("new"))
+    seen = {k: v for k, v in seen.items() if k.startswith("2|") and isinstance(v, (int, float)) and v > NOW - 400 * 86400}
+    seen["__since2__"], seen["__src__"] = since, srcs
+    return seen
+
+
 def main():
     t0 = time.time()
     log("[BleauRadar bot] " + datetime.now(timezone.utc).isoformat())
@@ -868,15 +911,7 @@ def main():
     events = [e for e in events if max(e["ts"], e.get("end", 0)) >= NOW - 43200
               and e["ts"] <= NOW + HORIZON_DAYS * 86400]
 
-    since = int(seen.get("__since__") or NOW)          # the first build: nothing it found is "just announced"
-    for e in events:
-        k = "%s|%s|%s" % (norm(e["t"])[:40], norm(e["v"])[:20], e["d"])
-        if k not in seen:
-            seen[k] = NOW
-        if seen[k] > since + 3600 and seen[k] > NOW - 5 * 86400:
-            e["new"] = 1
-    seen = {k: v for k, v in seen.items() if v > NOW - 400 * 86400}
-    seen["__since__"] = since
+    seen = mark_new(events, seen)
 
     onsale = safe("on-sale feeds", lambda: pp.build_onsale((prior_ev or {}).get("onsale") or []), [])
     allsale, keys = [], set()
