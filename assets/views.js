@@ -65,6 +65,7 @@
     if (o.isNew) b.push('<span class="b b-new">Just announced</span>');
     if (BR.isAdult(o)) b.push('<span class="b b-adult">' + esc(o.age || '21+') + '</span>');
     if (o.sel) b.push('<span class="b b-tent">Select dates</span>');
+    else if (o.usual) b.push('<span class="b b-tent" title="Projected from the desk guide’s weekly schedule: confirm the date before booking">Usual schedule · confirm</span>');
     else if (o.tent) b.push('<span class="b b-tent">Tentative</span>');
     if (o.free) b.push('<span class="b b-free">Free</span>');
     if (!compact) b.push('<span class="b b-cat">' + esc(BR.catLabel(o.cat)) + '</span>');
@@ -404,6 +405,26 @@
     });
     $('#din-body').innerHTML = html || empty('No restaurants or bars match these filters.');
     $('#din-sub').textContent = list.length + ' restaurants, bars & lounges · Fontainebleau first · booking links set for ' + BR.fmtDay(d) + ' at ' + BR.to12(tm) + ', party of ' + p;
+  };
+
+  /* ---------- every resort and venue, with what is on there ---------- */
+  BR.renderResorts = function () {
+    const F = BR.F, el = $('#resort-body'); if (!el) return;
+    const Fx = Object.assign({}, F, { prop: '' }), shows = {}, dine = {}, act = {};
+    BR.groups(BR.occ.filter(o => o.cat !== 'adult' && BR.passEv(o, Fx))).forEach(g => { shows[g.best.prop] = (shows[g.best.prop] || 0) + 1; });
+    ((BR.D.dining && BR.D.dining.items) || []).forEach(r => { if (BR.passPlace(r, Fx)) { const p = BR.placeProp(r); dine[p] = (dine[p] || 0) + 1; } });
+    ((BR.D.attractions && BR.D.attractions.items) || []).forEach(a => { if (BR.passPlace(a, Fx)) { const p = BR.placeProp(a); act[p] = (act[p] || 0) + 1; } });
+    const n = (v, one, many, p, to) => v ? '<button type="button" class="rz-n" data-act="prop" data-p="' + esc(p) + '" data-to="' + to + '" title="Show only ' + esc(p) + '"><b>' + v + '</b> ' +
+      (v === 1 ? one : many) + '</button>' : '<span class="rz-n none">no ' + many + '</span>';
+    el.innerHTML = BR.AREAS.filter(a => BR.PROPS.some(p => p[1] === a)).map(a => '<div class="rz-area"><h3>' + esc(a) + '</h3><div class="rz-list">' +
+      BR.PROPS.filter(p => p[1] === a).map(p => '<div class="rz' + (p[0] === 'Fontainebleau' ? ' fb' : '') + (F.prop === p[0] ? ' on' : '') + '">' +
+        '<div class="rz-name"><b>' + (p[0] === 'Fontainebleau' ? icon('star') + ' ' : '') + esc(p[0]) + '</b><small>' + esc(p[4]) + '</small></div><div class="rz-counts">' +
+        n(shows[p[0]], 'show', 'shows', p[0], 'entertainment') + n(dine[p[0]], 'place to eat & drink', 'places to eat & drink', p[0], 'dining') +
+        n(act[p[0]], 'activity', 'activities', p[0], 'attractions') + '</div><div class="rz-links">' +
+        ext(p[3] ? safeUrl(p[3]) : 'https://www.google.com/search?q=' + encodeURIComponent(p[0] + ' Las Vegas official site'), 'Website', 'btn ghost', 'Official website') +
+        ext(BR.mapHref(p[0]), icon('pin'), 'ic', 'Open in Google Maps') + '</div></div>').join('') + '</div></div>').join('');
+    $('#resort-sub').textContent = BR.PROPS.length + ' resorts, arenas and venues · what is on at each for ' + BR.rangeLabel() +
+      ' with the current filters · tap a count to show only that resort';
   };
 
   /* ---------- news and on-sales ---------- */

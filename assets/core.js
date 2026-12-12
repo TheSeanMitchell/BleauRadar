@@ -90,41 +90,81 @@ window.BR = window.BR || {};
   /* ---------- where things are ---------- */
   const FB_RX = /fontainebleau|bleau ?live|\bliv\b|oasis ice rink|\bazul\b|nowhere lounge|bleau bar|bleau isle|\bcollins\b/i;
   const isFBVenue = s => FB_RX.test(s || '');
+  // Every Las Vegas resort and major venue: name, area, how its rooms are named in the listings, official site, kind.
+  // The order matters: the first match wins, so rooms named after a show or a club sit with their own resort.
+  const R_ = (n, area, rx, u, kind) => [n, area, rx, u || '', kind || 'Resort'];
   const PROPS = [
-    ['Fontainebleau', 'Fontainebleau', FB_RX],
-    ['Sphere', 'Center Strip', /\bsphere\b/i],
-    ['Allegiant Stadium', 'South Strip', /allegiant/i],
-    ['T-Mobile Arena', 'South Strip', /t-?mobile arena/i],
-    ['Resorts World', 'North Strip', /resorts world|\bzouk\b|\bayu\b/i],
-    ['Wynn / Encore', 'North Strip', /\bwynn\b|\bencore\b|^xs\b|\bxs nightclub|\bdelilah\b/i],
-    ['Sahara', 'North Strip', /\bsahara\b|magic mike/i],
-    ['The STRAT', 'North Strip', /\bstrat\b|stratosphere/i],
-    ['Circus Circus', 'North Strip', /circus circus|adventuredome/i],
-    ['Westgate', 'Off-Strip', /westgate/i],
-    ['Las Vegas Convention Center', 'Off-Strip', /convention center|\blvcc\b/i],
-    ['Venetian / Palazzo', 'Center Strip', /venetian|palazzo|\btao\b|voltaire|atomic saloon/i],
-    ['Treasure Island', 'Center Strip', /treasure island|myst[eè]re/i],
-    ['Caesars Palace', 'Center Strip', /caesars palace|colosseum|absinthe|\bomnia\b/i],
-    ['Bellagio', 'Center Strip', /bellagio|\bo theat/i],
-    ['The Cosmopolitan', 'Center Strip', /cosmopolitan|\bcosmo\b|marquee|the chelsea/i],
-    ['Aria / Park MGM', 'Center Strip', /\baria\b|park mgm|dolby live|on the record|\bjewel\b/i],
-    ['Horseshoe / Flamingo / LINQ', 'Center Strip', /horseshoe|flamingo|\blinq\b|harrah|brooklyn bowl|jimmy kimmel|high roller/i],
-    ['Paris Las Vegas', 'Center Strip', /\bparis\b/i],
-    ['Planet Hollywood', 'Center Strip', /planet hollywood|zappos theat|bakkt|\bv theat|saxe theat|miracle mile|sin city theat/i],
-    ['MGM Grand', 'South Strip', /mgm grand|k[aà] theat|hakkasan|wet republic|copperfield|garden arena/i],
-    ['New York-New York', 'South Strip', /new york.new york|\bnyny\b/i],
-    ['Excalibur', 'South Strip', /excalibur|thunder from down under|tournament of kings/i],
-    ['Luxor', 'South Strip', /\bluxor\b|blue man|carrot top|fantasy theat/i],
-    ['Mandalay Bay', 'South Strip', /mandalay|michelob ultra arena|house of blues|michael jackson one|\bmj one\b/i],
-    ['AREA15', 'Off-Strip', /area ?15|omega mart|john wick/i],
-    ['Palms', 'Off-Strip', /\bpalms\b|pearl concert/i],
-    ['Rio', 'Off-Strip', /\brio\b/i],
-    ['Virgin Hotels', 'Off-Strip', /virgin hotels?|theater at virgin/i],
-    ['Orleans / South Point', 'Off-Strip', /orleans|south point/i],
-    ['Thomas & Mack / UNLV', 'Off-Strip', /thomas ?& ?mack|\bunlv\b|cox pavilion/i],
-    ['Downtown & Fremont', 'Downtown', /fremont|\bcirca\b|golden nugget|\bplaza\b|el cortez|downtown grand|\bthe d\b|binion|four queens|golden gate|smith center|legacy club|stadium swim|container park|arts district/i],
-    ['Summerlin & Red Rock', 'Summerlin', /red rock (casino|resort)|durango|las vegas ballpark|summerlin/i],
-    ['Henderson', 'Henderson', /henderson|green valley ranch|\bm resort\b|lee'?s family forum|dollar loan center|sunset station/i],
+    R_('Fontainebleau', 'Fontainebleau', FB_RX, 'https://www.fontainebleaulasvegas.com'),
+    R_('Sphere', 'Center Strip', /\bsphere\b/i, 'https://www.thespherevegas.com', 'Venue'),
+    R_('Allegiant Stadium', 'South Strip', /allegiant/i, 'https://www.allegiantstadium.com', 'Stadium'),
+    R_('T-Mobile Arena', 'South Strip', /t-?mobile arena|toshiba plaza/i, 'https://www.t-mobilearena.com', 'Arena'),
+    R_('Resorts World', 'North Strip', /resorts world|\bzouk\b|\bayu\b|crockfords|conrad las vegas|hilton las vegas|famous foods/i, 'https://www.rwlasvegas.com'),
+    R_('Wynn & Encore', 'North Strip', /\bwynn\b|\bencore\b|^xs\b|\bxs nightclub|\bdelilah\b|\bebc\b/i, 'https://www.wynnlasvegas.com'),
+    R_('Sahara', 'North Strip', /\bsahara\b(?!\s*ave)|magic mike/i, 'https://www.saharalasvegas.com'),
+    R_('The STRAT', 'North Strip', /\bstrat\b|stratosphere/i, 'https://thestrat.com'),
+    R_('Circus Circus', 'North Strip', /circus circus|adventuredome/i, 'https://www.circuscircus.com'),
+    R_('Las Vegas Festival Grounds', 'North Strip', /festival grounds/i, '', 'Venue'),
+    R_('Westgate', 'Off-Strip', /westgate/i, 'https://www.westgateresorts.com/hotels/nevada/las-vegas/westgate-las-vegas-resort-casino/'),
+    R_('Las Vegas Convention Center', 'Off-Strip', /convention center|\blvcc\b/i, 'https://www.lvcc.com', 'Venue'),
+    R_('Venetian & Palazzo', 'Center Strip', /venetian|palazzo|\btao\b|voltaire|atomic saloon|grand canal/i, 'https://www.venetianlasvegas.com'),
+    R_('Treasure Island', 'Center Strip', /treasure island|myst[eè]re/i, 'https://treasureisland.com'),
+    R_('Caesars Palace', 'Center Strip', /caesars palace|colosseum|absinthe|\bomnia\b|spiegeltent|forum shops|nobu hotel|qua baths/i, 'https://www.caesars.com/caesars-palace'),
+    R_('Harrah\'s', 'Center Strip', /harrah/i, 'https://www.caesars.com/harrahs-las-vegas'),
+    R_('The LINQ', 'Center Strip', /\blinq\b|jimmy kimmel|high roller|brooklyn bowl|magician'?s room|mat franco/i, 'https://www.caesars.com/linq'),
+    R_('Flamingo', 'Center Strip', /flamingo(?! rd)|bugsy/i, 'https://www.caesars.com/flamingo-las-vegas'),
+    R_('Horseshoe', 'Center Strip', /horseshoe|bally'?s|laugh factory|x rocks|jubilee theat/i, 'https://www.caesars.com/horseshoe-las-vegas'),
+    R_('The Cromwell', 'Center Strip', /cromwell|drai'?s/i, 'https://www.caesars.com/the-cromwell'),
+    R_('Paris Las Vegas', 'Center Strip', /\bparis\b|eiffel/i, 'https://www.caesars.com/paris-las-vegas'),
+    R_('Bellagio', 'Center Strip', /bellagio|\bo theat/i, 'https://bellagio.mgmresorts.com'),
+    R_('The Cosmopolitan', 'Center Strip', /cosmopolitan|\bcosmo\b|marquee|the chelsea/i, 'https://cosmopolitan.mgmresorts.com'),
+    R_('Planet Hollywood', 'Center Strip', /planet hollywood|zappos theat|bakkt|\bv[1-3]? (v )?theat|saxe theat|miracle mile|sin city theat|ph live/i, 'https://www.caesars.com/planet-hollywood'),
+    R_('ARIA & Vdara', 'Center Strip', /\baria\b|vdara|\bjewel\b|liquid pool/i, 'https://aria.mgmresorts.com'),
+    R_('Waldorf Astoria', 'Center Strip', /waldorf/i, ''),
+    R_('Park MGM & NoMad', 'Center Strip', /park mgm|nomad|dolby live|on the record|eataly/i, 'https://parkmgm.mgmresorts.com'),
+    R_('MGM Grand', 'South Strip', /mgm grand|k[aà] theat|hakkasan|wet republic|copperfield|garden arena|jabbawockeez/i, 'https://mgmgrand.mgmresorts.com'),
+    R_('New York-New York', 'South Strip', /new york.new york|\bnyny\b|big apple coaster/i, 'https://newyorknewyork.mgmresorts.com'),
+    R_('Excalibur', 'South Strip', /excalibur|thunderland|thunder from down under|tournament of kings/i, 'https://excalibur.mgmresorts.com'),
+    R_('Luxor', 'South Strip', /\bluxor\b|blue man|carrot top|atrium showroom|fantasy theat|battlebots/i, 'https://luxor.mgmresorts.com'),
+    R_('Mandalay Bay', 'South Strip', /mandalay|michelob ultra arena|house of blues|michael jackson one|\bmj one\b|shark reef|daylight beach|four seasons|\bw las vegas|delano/i, 'https://mandalaybay.mgmresorts.com'),
+    R_('AREA15', 'Off-Strip', /area ?15|omega mart|john wick|portal at|a-lot/i, 'https://area15.com', 'Venue'),
+    R_('Virgin Hotels', 'Off-Strip', /virgin hotels?|theater at virgin|24 oxford/i, 'https://virginhotelslv.com'),
+    R_('Palms', 'Off-Strip', /\bpalms\b|pearl concert|ghostbar|apex social/i, 'https://www.palms.com'),
+    R_('Rio', 'Off-Strip', /\brio\b|penn ?& ?teller theat|comedy cellar|voodoo/i, 'https://www.riolasvegas.com'),
+    R_('Gold Coast', 'Off-Strip', /gold coast/i, 'https://www.goldcoastcasino.com'),
+    R_('The Orleans', 'Off-Strip', /orleans/i, 'https://www.orleanscasino.com'),
+    R_('South Point', 'Off-Strip', /south point/i, 'https://southpointcasino.com'),
+    R_('Tuscany', 'Off-Strip', /tuscany|copa room/i, 'https://www.tuscanylv.com'),
+    R_('Alexis Park', 'Off-Strip', /alexis park|athena showlounge|pegasus showroom|modern showrooms/i, 'https://www.alexispark.com'),
+    R_('Ahern Hotel', 'Off-Strip', /\bahern\b/i, 'https://www.ahernhotel.com'),
+    R_('Silver Sevens', 'Off-Strip', /silver sevens|delirious comedy/i, 'https://www.silversevenscasino.com'),
+    R_('Silverton', 'Off-Strip', /silverton/i, 'https://www.silvertoncasino.com'),
+    R_('Palace Station', 'Off-Strip', /palace station/i, 'https://www.palacestation.com'),
+    R_('Santa Fe Station', 'Off-Strip', /santa fe station|chrome showroom/i, 'https://www.santafestation.com'),
+    R_('Boulder Station', 'Off-Strip', /boulder station|railhead/i, 'https://www.boulderstation.com'),
+    R_('Sam\'s Town', 'Off-Strip', /sam'?s town/i, 'https://www.samstownlv.com'),
+    R_('Aliante', 'Off-Strip', /aliante/i, 'https://aliante.com'),
+    R_('Thomas & Mack · UNLV', 'Off-Strip', /thomas ?& ?mack|\bunlv\b|cox pavilion|nicholas j\.? horn|artemus ham/i, 'https://www.unlvtickets.com', 'Arena'),
+    R_('Las Vegas Motor Speedway', 'Off-Strip', /motor speedway|\blvms\b/i, 'https://www.lvms.com', 'Venue'),
+    R_('Circa', 'Downtown', /\bcirca\b|stadium swim|legacy club/i, 'https://www.circalasvegas.com'),
+    R_('Golden Nugget', 'Downtown', /golden nugget/i, 'https://www.goldennugget.com/las-vegas/'),
+    R_('The D', 'Downtown', /\bthe d\b/i, 'https://www.thed.com'),
+    R_('Plaza', 'Downtown', /plaza hotel|^plaza\b|oscar'?s steak/i, 'https://www.plazahotelcasino.com'),
+    R_('El Cortez', 'Downtown', /el cortez/i, 'https://elcortezhotelcasino.com'),
+    R_('Downtown Grand', 'Downtown', /downtown grand/i, 'https://www.downtowngrand.com'),
+    R_('Four Queens', 'Downtown', /four queens|hugo'?s cellar/i, 'https://www.fourqueens.com'),
+    R_('Fremont Hotel', 'Downtown', /fremont hotel|fremont casino/i, 'https://www.fremontcasino.com'),
+    R_('Golden Gate', 'Downtown', /golden gate/i, 'https://www.goldengatecasino.com'),
+    R_('Binion\'s', 'Downtown', /binion/i, 'https://www.binions.com'),
+    R_('Main Street Station', 'Downtown', /main street station/i, 'https://www.mainstreetcasino.com'),
+    R_('California', 'Downtown', /california hotel|\bthe cal\b/i, 'https://www.thecal.com'),
+    R_('The Smith Center', 'Downtown', /smith center|reynolds hall|myron'?s|symphony park/i, 'https://www.thesmithcenter.com', 'Venue'),
+    R_('Fremont Street & Arts District', 'Downtown', /fremont|slotzilla|container park|arts district|mob museum|neon museum|downtown las vegas/i, 'https://vegasexperience.com', 'Venue'),
+    R_('Red Rock Resort', 'Summerlin', /red rock (casino|resort)/i, 'https://www.redrockresort.com'),
+    R_('Durango', 'Summerlin', /durango/i, 'https://www.durangoresort.com'),
+    R_('Summerlin & Las Vegas Ballpark', 'Summerlin', /las vegas ballpark|summerlin|suncoast|rampart/i, '', 'Venue'),
+    R_('Green Valley Ranch', 'Henderson', /green valley ranch/i, 'https://www.greenvalleyranch.com'),
+    R_('M Resort', 'Henderson', /\bm resort\b/i, 'https://www.themresort.com'),
+    R_('Henderson', 'Henderson', /henderson|lee'?s family forum|dollar loan center|sunset station|lake las vegas/i, '', 'Venue'),
   ];
   const AREAS = ['Fontainebleau', 'North Strip', 'Center Strip', 'South Strip', 'Downtown', 'Off-Strip', 'Summerlin', 'Henderson', 'Day trip'];
   function propOf() {
@@ -197,7 +237,7 @@ window.BR = window.BR || {};
     magic: /magic|magician|illusion|mentalis|mind ?read|criss angel|mat franco|shin lim|penn ?& ?teller|copperfield|mac king|nathan burton|\bpiff\b|now you see me|mind ?2 ?mind|hypno|colin cloud|farrell dillon|goldrake|enrique de leon|tyler reid|mark bautista|conjur|banachek|jen kramer|xavier mortimer|\bteller\b/i,
     tribute: /tribute|purple reign|\bmj live\b|rat pack|carpenters|piano man|motown|king comes home|\belvis\b|beatles|fab four|fourever fab|bee gees|\babba\b|legends in concert|sinatra|red corvette|spazmatics|ikons of rock|next best thing to the king|bronx wanderers|all shook up/i,
     comedy: /comedy|comedian|stand-?up|\blaugh|improv|\broast\b|tape face/i,
-    adult: /burlesque|strips? back|male revue|chippendales|thunder from down under|magic mike|x burlesque|x country|\bfantasy\b|absinthe|\brouge\b|zombie burlesque|atomic saloon|topless|dita von teese|\bopium\b|forty deuce|sex tips|hypnotist after dark/i,
+    adult: /burlesque|strips? back|male revue|chippendales|thunder from down under|magic mike|x burlesque|x country|\bfantasy\b|absinthe|\brouge\b|zombie burlesque|atomic saloon|topless|dita von teese|\bopium\b|forty deuce|sex tips|hypnotist after dark|stripper 101|x rocks/i,
     holiday: /christmas|holiday|santa|nutcracker|new year|\bnye\b|hanukkah|winter wonderland|ice rink|countdown|lunar new year|valentine/i,
   };
   function catOf(e) {
@@ -206,7 +246,7 @@ window.BR = window.BR || {};
     if (g === 'nightclub' || g === 'lounge' || ty === 'club' || ty === 'lounge') return 'nightlife';
     if (g === 'dayclub' || ty === 'pool') return 'dayclub';
     if (g === 'adult' || RX.adult.test(t) || /forty deuce/i.test(v)) return 'adult';
-    if (/magician'?s room/i.test(v) || (g !== 'comedy' && RX.magic.test(t))) return 'magic';
+    if (/magician'?s room/i.test(v) || RX.magic.test(t)) return 'magic';   // the engine files magicians under comedy
     if (g === 'comedy') return 'comedy';
     if (g === 'festival' || g === 'special' || g === 'culinary' || g === 'wellness' || ty === 'festival' || ty === 'special') return RX.holiday.test(t) ? 'holiday' : 'festival';
     if (g === 'attraction') return 'attraction';
@@ -350,12 +390,13 @@ window.BR = window.BR || {};
     });
 
     // 3 · the live listings, folded into the desk's entries wherever they are the same show
-    const E = (D.events && D.events.events) || [];
+    const E = (D.events && D.events.events) || [], gSeen = {};
     E.forEach(e => {
       if (!e.d || e.d < from || e.d > horizon || WORK_SKIP.test(e.t || '')) return;
       const tk = toks(e.t), pp = propOf(e.v);
       const gi = gIdx.find(g => sameName(tk, g.tk) && propOk(pp, g.pp));
       if (gi) {
+        if (!(gSeen[gi.s.id] > e.d)) gSeen[gi.s.id] = e.d;
         if (gm && e.d >= gFirst && e.d <= gLast) { const o = gOcc.get(gi.s.id + '|' + e.d); if (o) absorb(o, e, tk, gi.tk); return; }
         push(Object.assign(fromScraped(e, pp), {
           k: 'g:' + gi.s.id, gid: gi.s.id, t: gi.s.t, v: gi.s.v, h: gi.s.h, prop: gi.pp.prop || gi.s.h, area: gi.pp.area || pp.area,
@@ -386,6 +427,24 @@ window.BR = window.BR || {};
         days(addDays(e.d, 1), [last, stop, horizon].sort()[0]).forEach(d => { push(Object.assign({}, o, { d, tm: '' })); });
       }
     });
+    // a desk-guide show whose listings stop short (O and Mystère list about two weeks ahead) carries on in its usual weekly
+    // pattern for two months past the guide month, marked "Usual schedule" so nobody quotes a date without checking it
+    if (gm) {
+      const until = [addDays(gLast, 62), horizon].sort()[0];
+      gIdx.forEach(gi => {
+        const s = gi.s, after = gSeen[s.id] > gLast ? gSeen[s.id] : gLast, start = addDays(after, 1);
+        days(start > from ? start : from, until).forEach(d => {
+          const raw = (s.w || [])[(dow(d) + 6) % 7], tt = guideTimes(raw);
+          if (!tt.length) return;
+          push(Object.assign(base(), {
+            k: 'g:' + s.id, gid: s.id, t: s.t, v: s.v, h: s.h, prop: gi.pp.prop || s.h, area: gi.pp.area, d,
+            tm: tt.map(x => x.t).join(' & '), tents: tt.map(() => true), tent: true, usual: true, raw,
+            cat: s.cat, age: s.age || '', top: true, bravo: true, fb: isFBVenue(s.v + ' ' + s.h),
+            g: gWith(s.g, s.cat, s.age), tags: s.tags || [], u: s.u || '', src: 'Desk show guide · usual weekly schedule',
+          }));
+        });
+      });
+    }
     const drop = new Set();
     cRuns.forEach(r => { if (r.covered) r.made.forEach(o => { if (!o.real) drop.add(o.id); }); });
     const all = occ.filter(o => !drop.has(o.id) && o.d >= from);
@@ -478,12 +537,14 @@ window.BR = window.BR || {};
     if (F.age === 'adult' && !isAdult(o)) return false;
     return guestOk(o.g, F);
   };
+  const placeProp = x => x.fb ? 'Fontainebleau' : (propOf(x.h, x.n).prop || x.h || '');
+  BR.placeProp = placeProp;
   BR.passPlace = function (x, F) {          // attractions and dining
     if (F.fb && !x.fb) return false;
     if (F.top && !x.top && !x.fb) return false;
     if (F.bravo && !x.bravo) return false;
     if (F.area && x.area !== F.area) return false;
-    if (F.prop) { const p = propOf(x.h, x.n).prop || x.h; if (p !== F.prop) return false; }
+    if (F.prop && placeProp(x) !== F.prop) return false;
     if (F.price !== '' && priceLevel(x.price) !== +F.price) return false;
     const adult = /18\+|21\+/.test(x.age || '') || x.kind === 'nightclub' || x.kind === 'dayclub';
     if ((F.age === 'family' || F.age === 'noadult') && adult) return false;

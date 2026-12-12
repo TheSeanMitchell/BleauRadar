@@ -41,6 +41,118 @@ pp.LV_HORIZON_DAYS = 180
 pp.LV_CV_MAX_PAGES = 5
 pp._lv_squash_nightly = lambda evs, now: evs
 
+# More Concerts.Vegas listings: rooms with their own page (Voltaire's neighbours at the Venetian and Palazzo theatres,
+# the Chelsea, Westgate's International Theater, Harrah's Cabaret, the V Theater rooms, Mystere, the clubs), resort
+# listings the engine never read (Planet Hollywood, Caesars Palace) and the cross-venue show and club guides.
+CV_MORE = [   # each checked 12 Dec 2026 to list its own room's events (pages that only repeat a resort listing are left out)
+    "venue/o-theater-bellagio/", "venue/mystere-theatre-at-treasure-island-las-vegas/",
+    "venue/jabbawockeez-theater-at-the-mgm-grand/", "venue/the-underground-theater-at-mgm-grand/",
+    "venue/magic-mike-theater-at-sahara-hotel-casino/", "venue/laugh-factory-at-horseshoe-las-vegas/",
+    "venue/x-rocks-theater-at-horseshoe-las-vegas/", "venue/flamingo-showroom-at-flamingo-las-vegas/",
+    "venue/rio-showroom-at-rio-las-vegas-events/", "venue/v-theater-planet-hollywood-resort-casino/",
+    "venue/v1-v-theater-planet-hollywood-resort-casino/", "venue/v2-v-theater-upstairs-showroom-planet-hollywood-resort-casino/",
+    "venue/v3-v-theater-planet-hollywood-resort-casino/", "venue/the-dragon-room-at-stratosphere-las-vegas/",
+    "venue/wiseguys-comedy-cafe-town-square/", "venue/modern-showrooms-at-alexis-park/",
+    "venue/pegasus-showroom-at-alexis-park/", "venue/the-chelsea-at-the-cosmopolitan-of-las-vegas-events/",
+    "venue/the-theatre-at-resorts-world-las-vegas-events/", "venue/nicholas-j-horn-theatre/",
+    "venue/xs-nightclub-at-wynn-las-vegas/", "venue/omnia-las-vegas-at-caesars-palace/",
+    "planet-hollywood/", "shows/caesars-palace/", "nightclubs/", "dj-schedule/",
+    # a show's own page reaches further than its room's page when the room hosts several shows (checked 12 Dec 2026)
+    "tickets/dita-von-teese/", "tickets/atomic-saloon-show/", "tickets/thunder-from-down-under/",
+    "tickets/tournament-of-kings/", "tickets/x-burlesque/", "tickets/x-rocks-sexy-revue/",
+    "tickets/wow-the-vegas-spectacular/", "tickets/vegas-the-show/", "tickets/mj-live-michael-jackson-tribute/",
+    "tickets/mac-king-comedy-magic-show/", "tickets/shin-lim/", "tickets/steve-falcons-comedy-hypnosis-hour/",
+    "tickets/cirque-du-soleil-michael-jackson-one/", "tickets/the-nutcracker/", "tickets/l8nite/",
+]
+for _p in CV_MORE:
+    if _p not in pp.LV_CV_PAGES:
+        pp.LV_CV_PAGES.append(_p)
+# A listing is read to the horizon. Resort and category listings print no "Upcoming Events: N" line, so the engine
+# stopped after their first page (about one week: Dita Von Teese showed three dates). Pages 1-2 are read on every
+# run; later pages are re-read about twice a day and kept in data/cv_cache.json in between, to stay light on the site.
+CV_CACHE_FILE = "cv_cache.json"
+CV_DEEP_EVERY = 11 * 3600
+CV_CAP = {"city/las-vegas/": 2, "this-week/": 4, "venue/bodies-the-exhibition-at-the-luxor-hotel/": 2,
+          "venue/battlebots-arena/": 4, "venue/athena-showlounge-at-alexis-park/": 6, "nightclubs/": 6, "dj-schedule/": 6}
+CV_STATE = {"deep": True, "cache": {}, "new": {}}
+
+
+def _cv_events(page):
+    """Every schema.org Event on one Concerts.Vegas page -> (events, how many dated items the page held)."""
+    out, n_ld = [], 0
+    for blk in pp._LD_RE.finditer(page):
+        try:
+            data = json.loads(htmllib.unescape(blk.group(1).strip()))
+        except Exception:
+            try:
+                data = json.loads(blk.group(1).strip())
+            except Exception:
+                continue
+        for it in pp._ld_items(data):
+            s = str(it.get("startDate") or "")
+            m = re.match(r"(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?", s)
+            if not m or not it.get("name"):
+                continue
+            n_ld += 1
+            if re.match(r"\s*parking\b", str(it.get("name")), re.I):
+                continue
+            y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            hh, mi = (int(m.group(4)), int(m.group(5))) if m.group(4) else (None, 0)
+            loc = it.get("location") or {}
+            if isinstance(loc, list):
+                loc = loc[0] if loc else {}
+            vname = (loc.get("name") if isinstance(loc, dict) else "") or ""
+            ent = it.get("mainEntityOfPage")
+            url = it.get("url") or (ent.get("@id") if isinstance(ent, dict) else ent) or it.get("@id") or ""
+            if not isinstance(url, str) or not url.startswith("http"):
+                url = ""
+            t = it.get("@type", "")
+            ev = pp.lv_event(it.get("name"), vname, y, mo, d, hh, mi, url, "Concerts.Vegas",
+                             " ".join(t) if isinstance(t, list) else str(t))
+            if len(s) > 16 and re.search(r"[+-]\d\d:\d\d$|Z$", s):
+                try:
+                    ev["ts"] = int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
+                except Exception:
+                    pass
+            out.append(ev)
+    return out, n_ld
+
+
+def cv_listing(path):
+    """One Concerts.Vegas listing, every page up to the horizon (replaces the engine's reader). Never raises."""
+    horizon = time.time() + pp.LV_HORIZON_DAYS * 86400
+    cap = CV_CAP.get(path) or (10 if path.startswith("venue/") else 14)
+    out, deep, first, last = [], [], None, 0
+    for pg in range(1, cap + 1):
+        if pg >= 3 and not CV_STATE["deep"]:
+            out.extend(e for e in CV_STATE["cache"].get(path, []) if e.get("ts", 0) >= NOW - 43200)
+            break
+        u = "https://concerts.vegas/" + path + ("" if pg == 1 else "?pagenum=%d" % pg)
+        try:
+            page = pp._fetch_page(u)
+        except Exception as e:
+            log("  [CV WARN] %s: %s" % (u, e))
+            break
+        evs, n = _cv_events(page)
+        key = evs and (evs[0]["artist"], evs[0]["ts"])
+        if pg > 1 and key and key == first:        # a page number past the end can answer with page 1 again
+            break
+        first = first or key
+        out.extend(evs)
+        if pg >= 3:
+            deep.extend(evs)
+        last = max([last] + [e["ts"] for e in evs])
+        if n < 30 or last > horizon:
+            break
+    else:
+        pp.CV_PAGE_COVER[path] = last
+    if CV_STATE["deep"]:
+        CV_STATE["new"][path] = deep
+    return path, out
+
+
+pp._cv_ld_page = cv_listing
+
 
 def log(*a):
     print(*a, flush=True)
@@ -228,6 +340,22 @@ V4L_SKIP = re.compile(r"church|\bmass\b|worship|bible|support group|meeting|webi
 V4L_SKIP_CAT = re.compile(r"religio|education|business|health|kids classes|meetup", re.I)
 
 
+def v4l_title(t, venue):
+    """'Brad Williams: The Big & Small Tour at Palazzo Theatre' -> 'Brad Williams: The Big & Small Tour'; the venue
+    is shown on its own line, and the shorter name matches the same show from the other sources."""
+    t = re.sub(r"\s+tickets?$", "", t, flags=re.I).strip()
+    words = lambda s: set(re.findall(r"[a-z0-9]+", htmllib.unescape(s or "").lower()))
+    vt = words(venue) - {"las", "vegas", "the", "at", "resort", "hotel", "casino", "and", "of"}
+    m = re.search(r"\s+(?:at|@)\s+(?:the\s+)?(.+)$", t, flags=re.I)
+    generic = re.compile(r"(christmas|christmas (eve|day)( \w+)?|new year.?s (eve|day)( \w+)?|nye( \w+)?|thanksgiving( \w+)?|"
+                         r"brunch|dinner|party|fireworks|countdown|holiday \w+)", re.I)
+    if m and (words(m.group(1)) & (vt | {"vegas"})) and len(t) - len(m.group(0)) >= 4 and not generic.fullmatch(t[:m.start()].strip()):
+        t = t[:m.start()]
+    t = re.sub(r"\s+in las vegas\b.*$", "", t, flags=re.I)
+    t = re.sub(r"\s+las vegas\s+(20\d\d)$", r" \1", t, flags=re.I)
+    return t.strip(" -–—:") or t
+
+
 def v4l_calendar():
     out = []
     horizon = lv_date_of(NOW + HORIZON_DAYS * 86400)
@@ -242,7 +370,7 @@ def v4l_calendar():
             break
         for ev in j.get("events") or []:
             t = htmllib.unescape(re.sub(r"<[^>]+>", "", ev.get("title") or "")).strip()
-            t = re.sub(r"\s+tickets?$", "", t, flags=re.I)
+            t = v4l_title(t, htmllib.unescape(((ev.get("venue") or {}) if isinstance(ev.get("venue"), dict) else {}).get("venue") or ""))
             ven = ev.get("venue") or {}
             if isinstance(ven, list):
                 ven = ven[0] if ven else {}
@@ -667,6 +795,15 @@ def main():
     prior_ev = load_json("events.json", {})
     prior_news = load_json("news.json", {})
     seen = load_json("seen.json", {})
+    cvc = load_json(CV_CACHE_FILE, {})
+    CV_STATE["deep"] = NOW - int(cvc.get("at") or 0) > CV_DEEP_EVERY
+    if not CV_STATE["deep"]:
+        for e in cvc.get("events") or []:
+            e.update({"src": "Concerts.Vegas", "city": "Las Vegas", "region": "vegas"})
+            e.setdefault("time", "")
+            CV_STATE["cache"].setdefault(e.pop("_p", ""), []).append(e)
+    STATS["Concerts.Vegas later pages"] = "read now" if CV_STATE["deep"] else "from the cache of %s" % (
+        datetime.fromtimestamp(int(cvc.get("at") or 0), timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
 
     def safe(name, fn, default):
         try:
@@ -678,6 +815,12 @@ def main():
 
     vg = safe("Party Portal Vegas scrapers", pp.scrape_vegas_all, [])
     STATS["Party Portal Vegas scrapers"] = len(vg)
+    if CV_STATE["deep"]:
+        keep = ("artist", "venue", "type", "group", "date", "ts", "time", "url", "venue_url")
+        rows = [dict({k: e[k] for k in keep if e.get(k)}, _p=p) for p, evs in sorted(CV_STATE["new"].items()) for e in evs]
+        if len(rows) >= 200:              # a failed read keeps the last good cache (and tries again next run)
+            write_json(CV_CACHE_FILE, {"at": NOW, "events": rows}, lines_key="events")
+        STATS["Concerts.Vegas later-page events"] = len(rows)
     cur = safe("Party Portal curated", lambda: pp.lv_curated_events(NOW, vg), [])
     fests = safe("festivals", lambda: [f for f in pp.festivals_json(NOW) if f.get("region") == "vegas"], [])
     for f in fests:

@@ -62,7 +62,10 @@
   function buildFinder() {
     $('#guest-chips').innerHTML = BR.GUESTS.map(g => BR.chip(g[0], g[1], null, false, 'guest')).join('');
     $('#f-cat').innerHTML = '<option value="">All show types</option>' + BR.CATS.map(c => '<option value="' + c[0] + '">' + esc(c[1]) + '</option>').join('');
-    $('#f-prop').innerHTML = '<option value="">All resorts &amp; venues</option>' + BR.PROPS.map(p => '<option>' + esc(p[0]) + '</option>').join('');
+    $('#f-prop').innerHTML = '<option value="">All resorts &amp; venues</option>' + BR.AREAS.map(a => {
+      const ps = BR.PROPS.filter(p => p[1] === a);
+      return ps.length ? '<optgroup label="' + esc(a) + '">' + ps.map(p => '<option value="' + esc(p[0]) + '">' + esc(p[0]) + '</option>').join('') + '</optgroup>' : '';
+    }).join('');
     $('#f-area').innerHTML = '<option value="">All areas</option>' + BR.AREAS.map(a => '<option>' + esc(a) + '</option>').join('');
   }
   function syncFinder() {
@@ -83,7 +86,7 @@
     BR.cur.forEach(o => { if (!BR.curByDay.has(o.d)) BR.curByDay.set(o.d, []); BR.curByDay.get(o.d).push(o); });
     syncFinder();
     BR.renderSummary(); BR.renderGlance(); BR.renderRows(); BR.renderCalendar();
-    BR.renderEnt(); BR.renderAdults(); BR.renderAttr(); BR.renderDining();
+    BR.renderEnt(); BR.renderAdults(); BR.renderAttr(); BR.renderDining(); BR.renderResorts();
   };
 
   /* ---------- search ---------- */
@@ -189,6 +192,12 @@
       if (a === 'close') { BR.closeModal(); return; }
       if (a === 'show-adults') { BR.F.age = ''; BR.refresh(); return; }
       if (a === 'os-ics') { onsaleIcs(+act.dataset.i); return; }
+      if (a === 'prop') {          // the resort directory: show only that resort, then jump to the section asked for
+        BR.F.prop = act.dataset.p; BR.entCat = ''; BR.attrCat = ''; BR.refresh();
+        const s = document.getElementById(act.dataset.to); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        BR.toast('Showing ' + act.dataset.p + ' only · Clear filters to see everything again');
+        return;
+      }
     }
     const ch = t.closest('[data-chip]'); if (ch) { onChip(ch); return; }
     const sc = t.closest('[data-scroll]');
