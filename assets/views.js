@@ -129,7 +129,7 @@
       (short ? '' : '<div class="pline">' + esc(pr) + '</div>') +
       '<div class="hrs' + (st.open ? '' : ' closed') + '">' + icon('clock') + '<span>' + esc(st.open ? a.hrs : st.why + ' · ' + a.hrs) + '</span></div>' +
       '<div class="badges">' + placeBadges(a) + '</div>' +
-      '<div class="acts">' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Website', 'btn ghost') : '') + iconLinks(a.n, where) + addBtn('a:' + a.id) + '</div></article>';
+      '<div class="acts">' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Website', 'btn ghost') : ext('https://www.google.com/search?q=' + encodeURIComponent(a.n + ' Las Vegas official site'), 'Website', 'btn ghost', 'Find the official site')) + iconLinks(a.n, where) + addBtn('a:' + a.id) + '</div></article>';
   };
 
   const KIND = { restaurant: 'Restaurant', bar: 'Bar & Lounge', cafe: 'Café & Coffee', foodhall: 'Food Hall', nightclub: 'Nightclub', dayclub: 'Dayclub' };
@@ -336,7 +336,8 @@
 
   /* ---------- entertainment, adults only, attractions ---------- */
   BR.renderEnt = function () {
-    const groups = BR.groups(BR.cur.filter(o => o.cat !== 'adult')), counts = {};
+    // adult shows live in their own section, unless the show-type filter asks for them
+    const groups = BR.groups(BR.cur.filter(o => o.cat !== 'adult' || BR.F.cat === 'adult')), counts = {};
     groups.forEach(g => { counts[g.best.cat] = (counts[g.best.cat] || 0) + 1; });
     const cat = BR.entCat && counts[BR.entCat] ? BR.entCat : '';
     $('#ent-chips').innerHTML = chip('', 'All', groups.length, !cat, 'ent') +

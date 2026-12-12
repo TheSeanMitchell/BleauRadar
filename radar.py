@@ -209,6 +209,74 @@ def fb_calendar():
     return out
 
 
+# ───────────────────────── 1b. Vegas4Locals events calendar (public WordPress events feed): festivals, holiday, sports ──
+V4L_API = "https://www.vegas4locals.com/wp-json/tribe/events/v1/events"
+V4L_KIND = [  # (category regex, type, group); first match wins
+    (r"sport|rodeo|racing|fight|boxing|golf tournament", "sports", "sports"),
+    (r"comedy", "theater", "comedy"),
+    (r"magic", "theater", "show"),
+    (r"concert|live music", "concert", "concert"),
+    (r"theat|performing arts|broadway|dance|ballet|opera|symphony", "theater", "theater"),
+    (r"night ?life|club|dj", "club", "nightclub"),
+    (r"pool|day ?club", "pool", "dayclub"),
+    (r"holiday|seasonal|christmas|new year", "festival", "festival"),
+    (r"festival|fair|parade|celebration|cultural|family|free|car show|food|drink|beer|wine|spirit|market|art|exhibit|museum|convention|trade show",
+     "festival", "festival"),
+]
+V4L_SKIP = re.compile(r"church|\bmass\b|worship|bible|support group|meeting|webinar|volunteer|job fair|class(es)?\b|workshop|"
+                      r"open mic|karaoke|bingo|trivia|happy hour|ladies night special|networking|blood drive|seminar", re.I)
+V4L_SKIP_CAT = re.compile(r"religio|education|business|health|kids classes|meetup", re.I)
+
+
+def v4l_calendar():
+    out = []
+    horizon = lv_date_of(NOW + HORIZON_DAYS * 86400)
+    start = lv_date_of(NOW)
+    for page in range(1, 25):
+        url = "%s?start_date=%s&end_date=%s&per_page=50&page=%d" % (V4L_API, start, horizon, page)
+        try:
+            j = json.loads(fetch(url, accept="application/json"))
+        except Exception as e:
+            if page == 1:
+                ERRORS["Vegas4Locals"] = str(e)[:140]
+            break
+        for ev in j.get("events") or []:
+            t = htmllib.unescape(re.sub(r"<[^>]+>", "", ev.get("title") or "")).strip()
+            t = re.sub(r"\s+tickets?$", "", t, flags=re.I)
+            ven = ev.get("venue") or {}
+            if isinstance(ven, list):
+                ven = ven[0] if ven else {}
+            v = htmllib.unescape(ven.get("venue") or "").strip()
+            city = (ven.get("city") or "").lower()
+            cats = " ".join(htmllib.unescape(c.get("name") or "") for c in ev.get("categories") or [])
+            if not t or not v or V4L_SKIP.search(t) or (cats and V4L_SKIP_CAT.search(cats) and not re.search(r"holiday|sport|festival", cats, re.I)):
+                continue
+            if city and not re.search(r"las vegas|henderson|north las vegas|paradise|summerlin|boulder city|primm|jean|mesquite", city):
+                continue
+            m = re.match(r"(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})", ev.get("start_date") or "")
+            if not m:
+                continue
+            y, mo, d, hh, mi = (int(x) for x in m.groups())
+            allday = bool(ev.get("all_day")) or (hh, mi) == (0, 0)
+            ts = pp.lv_ts(y, mo, d, 12 if allday else hh, 0 if allday else mi)
+            e = {"t": t[:110], "v": v[:80], "d": "%04d-%02d-%02d" % (y, mo, d), "tm": "" if allday else pp._clock(hh, mi), "ts": ts,
+                 "ty": "festival", "gr": "festival", "u": ev.get("website") or ev.get("url") or "", "src": "Vegas4Locals"}
+            for rx, ty, gr in V4L_KIND:
+                if re.search(rx, cats, re.I):
+                    e["ty"], e["gr"] = ty, gr
+                    break
+            if re.search(r"\bfree\b", cats + " " + (ev.get("cost") or ""), re.I):
+                e["free"] = 1
+            if cats:
+                e["cat"] = cats[:60]
+            out.append(e)
+        if page >= int(j.get("total_pages") or 1):
+            break
+        time.sleep(0.5)
+    STATS["Vegas4Locals"] = len(out)
+    return out
+
+
 # ───────────────────────── 2. Ticketmaster Discovery API (optional, needs TICKETMASTER_API_KEY) ─────────────────────────
 TM_KEY = os.environ.get("TICKETMASTER_API_KEY", "").strip()
 TM_SKIP = re.compile(r"\bparking\b|\bupgrade\b|gift card|voucher|\bshuttle\b|test event|\bdo not use\b|"
@@ -309,7 +377,7 @@ def from_pp(e):
     return o
 
 
-SRC_RANK = {"Fontainebleau Las Vegas": 0, "Concerts.Vegas": 2, "Ticketmaster": 3}
+SRC_RANK = {"Fontainebleau Las Vegas": 0, "Concerts.Vegas": 2, "Ticketmaster": 3, "Vegas4Locals": 4}
 
 
 def _absorb(base, other):
@@ -616,12 +684,14 @@ def main():
         f.setdefault("artist", f.get("name") or f.get("title") or "")
     fbev = safe("Fontainebleau calendar", fb_calendar, [])
     tmev, tm_onsale = safe("Ticketmaster", ticketmaster_vegas, ([], []))
-    log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d"
-        % (len(vg), len(cur), len(fests), len(fbev), len(tmev)))
+    v4l = safe("Vegas4Locals", v4l_calendar, [])
+    log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d, Vegas4Locals %d"
+        % (len(vg), len(cur), len(fests), len(fbev), len(tmev), len(v4l)))
 
     pp_list = [e for e in vg + cur + fests if e.get("region", "vegas") == "vegas"]
     safe("ticket marks", lambda: pp.lv_ticket_marks(pp_list), None)
-    events = merge([from_pp(e) for e in pp_list] + fbev + tmev)
+    work_skip = re.compile(r"\bmidget|\bavn\b|adult film|\bporn|\bxxx\b|strip club|gentlem[ae]n'?s club", re.I)
+    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l if not work_skip.search(e.get("t") or "")])
     events = [e for e in events if max(e["ts"], e.get("end", 0)) >= NOW - 43200
               and e["ts"] <= NOW + HORIZON_DAYS * 86400]
 

@@ -1,45 +1,46 @@
 {
- "built_utc": "2026-12-12T03:24:23Z",
- "build_seconds": 31.9,
- "events": 2875,
- "next_7_days": 388,
- "next_30_days": 1125,
- "next_90_days": 2309,
- "fontainebleau_events": 98,
- "venues": 109,
+ "built_utc": "2026-12-12T04:40:14Z",
+ "build_seconds": 44.3,
+ "events": 3216,
+ "next_7_days": 484,
+ "next_30_days": 1337,
+ "next_90_days": 2572,
+ "fontainebleau_events": 99,
+ "venues": 157,
  "by_group": {
-  "festival": 6,
+  "festival": 188,
   "special": 1,
-  "sports": 85,
-  "dayclub": 44,
+  "sports": 105,
+  "dayclub": 45,
+  "concert": 265,
   "lounge": 27,
-  "headliner": 15,
-  "show": 42,
+  "headliner": 17,
   "nightclub": 131,
+  "comedy": 796,
   "culinary": 1,
-  "concert": 149,
-  "comedy": 775,
   "attraction": 288,
-  "theater": 877,
-  "adult": 433,
+  "show": 47,
+  "theater": 872,
+  "adult": 432,
   "wellness": 1
  },
  "onsale_alerts": 4,
- "news": 319,
+ "news": 320,
  "ticketmaster_key": false,
  "sources": {
   "Party Portal Vegas scrapers": 2808,
-  "Fontainebleau calendar": 88,
+  "Fontainebleau calendar": 94,
   "Ticketmaster": "no key",
-  "news raw": 1822,
-  "news kept": 319,
+  "Vegas4Locals": 514,
+  "news raw": 1830,
+  "news kept": 324,
   "news filtered": {
-   "not Vegas": 770,
+   "not Vegas": 776,
+   "not a concierge topic": 161,
    "off-topic": 219,
-   "not a concierge topic": 158,
    "promo": 31
   },
-  "buzz marks": 0
+  "buzz marks": 5
  },
  "party_portal_sources": {
   "Concerts.Vegas t-mobile-arena-events": 57,
@@ -169,7 +170,5 @@
   "Wynn Nightlife XS (official)": 32,
   "Las Vegas (merged)": 2808
  },
- "errors": {
-  "Fontainebleau calendar": "HTTP Error 525: <none>"
- }
+ "errors": {}
 }

@@ -150,7 +150,7 @@ window.BR = window.BR || {};
     ['romance', 'Date night & romance'], ['engaged', 'Proposal · engaged'], ['newlyweds', 'Newlyweds · honeymoon'], ['anniversary', 'Anniversary'],
     ['bachelor', 'Bachelor party'], ['bachelorette', 'Bachelorette party'], ['guys', "Guys' night"], ['ladies', "Ladies' night"], ['party', 'Party crowd'],
     ['family', 'Family with kids'], ['teens', 'Teens'], ['group', 'Large group'], ['business', 'Business · convention'],
-    ['vip', 'High spender · VIP'], ['budget', 'Budget-minded'], ['sports', 'Sports fan'], ['active', 'Athletic · active'],
+    ['vip', 'VIP · luxury'], ['budget', 'Value-minded'], ['sports', 'Sports fan'], ['active', 'Athletic · active'],
     ['thrill', 'Thrill seeker'], ['music', 'Music lover'], ['foodie', 'Foodie'], ['culture', 'Arts & culture'],
     ['relax', 'Relax & recharge'], ['photo', 'Photo spots'], ['access', 'Easy mobility'], ['lgbtq', 'LGBTQ+'],
   ];
@@ -158,33 +158,55 @@ window.BR = window.BR || {};
   const CAT_G = {   // who a live listing suits, when the listing itself does not say
     concert: ['music', 'couple-young', 'couple-mid', 'group', 'guys', 'ladies', 'veteran', 'first-timer'],
     headliner: ['music', 'couple-mid', 'couple-older', 'first-timer', 'veteran', 'vip', 'romance'],
-    cirque: ['first-timer', 'family', 'couple-mid', 'couple-older', 'culture', 'romance', 'vip'],
-    production: ['first-timer', 'couple-mid', 'couple-older', 'family', 'group', 'culture'],
-    comedy: ['couple-young', 'couple-mid', 'group', 'guys', 'ladies', 'bachelor', 'bachelorette', 'budget', 'veteran', 'business'],
-    magic: ['family', 'first-timer', 'couple-mid', 'couple-older', 'teens', 'group'],
-    tribute: ['couple-mid', 'couple-older', 'music', 'budget', 'veteran', 'group'],
+    cirque: ['first-timer', 'first-fb', 'family', 'teens', 'couple-mid', 'couple-older', 'culture', 'romance', 'anniversary', 'newlyweds', 'vip', 'business', 'access'],
+    production: ['first-timer', 'couple-mid', 'couple-older', 'family', 'group', 'culture', 'business', 'access'],
+    comedy: ['couple-young', 'couple-mid', 'group', 'guys', 'ladies', 'bachelor', 'bachelorette', 'budget', 'veteran', 'business', 'access'],
+    magic: ['family', 'teens', 'first-timer', 'couple-mid', 'couple-older', 'group', 'business', 'access'],
+    tribute: ['couple-mid', 'couple-older', 'music', 'budget', 'veteran', 'group', 'access'],
     adult: ['bachelor', 'bachelorette', 'ladies', 'guys', 'party', 'couple-young', 'group'],
-    sports: ['sports', 'guys', 'group', 'family', 'business', 'veteran'],
-    nightlife: ['party', 'bachelor', 'bachelorette', 'guys', 'ladies', 'couple-young', 'vip', 'group'],
-    dayclub: ['party', 'bachelor', 'bachelorette', 'guys', 'ladies', 'couple-young', 'vip', 'group'],
-    holiday: ['family', 'couple-young', 'couple-mid', 'romance', 'first-timer', 'group'],
+    sports: ['sports', 'guys', 'group', 'family', 'teens', 'business', 'veteran', 'active'],
+    nightlife: ['party', 'bachelor', 'bachelorette', 'guys', 'ladies', 'couple-young', 'vip', 'group', 'music'],
+    dayclub: ['party', 'bachelor', 'bachelorette', 'guys', 'ladies', 'couple-young', 'vip', 'group', 'relax'],
+    holiday: ['family', 'couple-young', 'couple-mid', 'couple-older', 'romance', 'first-timer', 'group', 'photo', 'budget'],
     festival: ['group', 'music', 'couple-young', 'first-timer', 'veteran'],
-    attraction: ['family', 'first-timer', 'group', 'teens', 'culture', 'budget'],
+    attraction: ['family', 'first-timer', 'group', 'teens', 'culture', 'budget', 'photo'],
   };
+  // extra guest types a live listing earns from its own words
+  const G_RX = [
+    [/\bdrag\b|rupaul|jinkx|\bpride\b|\bqueer|lgbt/i, ['lgbtq']],
+    [/symphony|orchestra|ballet|nutcracker|opera|gospel|smith center|philharmonic|in concert|broadway|musical|museum|film festival|jazz/i, ['culture']],
+    [/\bfree\b/i, ['budget']],
+    [/kids?\b|family|disney|santa|hot wheels|monster jam|ice show|on ice|puppet|children/i, ['family', 'teens']],
+    [/new year|countdown|nye\b/i, ['party', 'romance', 'vip']],
+    [/christmas|holiday|lights|winter/i, ['photo', 'family']],
+    [/rodeo|nfr|western|country|cowboy/i, ['guys', 'music']],
+    [/\brun\b|5k|marathon|golf|tournament|race|basketball|hockey|football|baseball|boxing|ufc|fight/i, ['sports', 'active']],
+    [/wine|beer|food|brunch|dinner|culinary|tasting|chef/i, ['foodie']],
+    [/convention|expo|\bces\b|trade show|summit|conference/i, ['business']],
+  ];
+  // the desk's own entries keep their guest types and gain the category's (no kids for 18+ and 21+)
+  const gWith = (g, cat, age) => {
+    let x = (g || []).concat(CAT_G[cat] || []);
+    if (/18\+|21\+/.test(age || '')) x = x.filter(k => k !== 'family' && k !== 'teens');
+    if (/headliner|cirque|production/.test(cat || '')) x.push('anniversary');
+    return uniq(x);
+  };
+  const WORK_SKIP =/\bmidget|\bavn\b|adult film|\bporn|\bxxx\b|strip club|gentlem[ae]n'?s club/i;
   const RX = {
     cirque: /cirque|^["“]?o["”]?$|\bk[aà]\b|myst[eè]re|michael jackson one|\bmj one\b|mad apple/i,
-    magic: /magic|magician|illusion|mentalis|criss angel|mat franco|shin lim|penn ?& ?teller|copperfield|mac king|nathan burton|\bpiff\b|now you see me|mind ?2 ?mind|hypno/i,
-    tribute: /tribute|purple reign|\bmj live\b|rat pack|carpenters|piano man|soul of motown|king comes home|\belvis\b|beatles|fab four|bee gees|\babba\b|legends in concert/i,
-    comedy: /comedy|comedian|stand-?up|\blaugh|improv|\broast\b/i,
-    adult: /burlesque|strips? back|male revue|chippendales|thunder from down under|magic mike|x burlesque|\bfantasy\b|absinthe|\brouge\b|zombie burlesque|atomic saloon|topless/i,
+    magic: /magic|magician|illusion|mentalis|mind ?read|criss angel|mat franco|shin lim|penn ?& ?teller|copperfield|mac king|nathan burton|\bpiff\b|now you see me|mind ?2 ?mind|hypno|colin cloud|farrell dillon|goldrake|enrique de leon|tyler reid|mark bautista|conjur|banachek|jen kramer|xavier mortimer|\bteller\b/i,
+    tribute: /tribute|purple reign|\bmj live\b|rat pack|carpenters|piano man|motown|king comes home|\belvis\b|beatles|fab four|fourever fab|bee gees|\babba\b|legends in concert|sinatra|red corvette|spazmatics|ikons of rock|next best thing to the king|bronx wanderers|all shook up/i,
+    comedy: /comedy|comedian|stand-?up|\blaugh|improv|\broast\b|tape face/i,
+    adult: /burlesque|strips? back|male revue|chippendales|thunder from down under|magic mike|x burlesque|x country|\bfantasy\b|absinthe|\brouge\b|zombie burlesque|atomic saloon|topless|dita von teese|\bopium\b|forty deuce|sex tips|hypnotist after dark/i,
     holiday: /christmas|holiday|santa|nutcracker|new year|\bnye\b|hanukkah|winter wonderland|ice rink|countdown|lunar new year|valentine/i,
   };
   function catOf(e) {
-    const g = e.gr || '', ty = e.ty || '', t = e.t || '';
+    const g = e.gr || '', ty = e.ty || '', t = e.t || '', v = e.v || '';
     if (g === 'sports' || ty === 'sports') return 'sports';
     if (g === 'nightclub' || g === 'lounge' || ty === 'club' || ty === 'lounge') return 'nightlife';
     if (g === 'dayclub' || ty === 'pool') return 'dayclub';
-    if (g === 'adult' || RX.adult.test(t)) return 'adult';
+    if (g === 'adult' || RX.adult.test(t) || /forty deuce/i.test(v)) return 'adult';
+    if (/magician'?s room/i.test(v) || (g !== 'comedy' && RX.magic.test(t))) return 'magic';
     if (g === 'comedy') return 'comedy';
     if (g === 'festival' || g === 'special' || g === 'culinary' || g === 'wellness' || ty === 'festival' || ty === 'special') return RX.holiday.test(t) ? 'holiday' : 'festival';
     if (g === 'attraction') return 'attraction';
@@ -254,7 +276,7 @@ window.BR = window.BR || {};
       k: 's:' + toks(e.t).join(' ') + '|' + (fb ? 'Fontainebleau' : pp.prop || fold(e.v)),
       t: e.t, v: e.v || '', prop: fb ? 'Fontainebleau' : pp.prop || e.v || '', area: fb ? 'Fontainebleau' : pp.area, d: e.d, tm: e.tm || '',
       cat, age: cat === 'adult' ? '18+' : (cat === 'nightlife' || cat === 'dayclub') ? '21+' : '', fb, top: e.ty === 'sphere', major: !!e.major,
-      g: CAT_G[cat] || [], u: e.u || '', tmu: e.tmu || '', src: e.src || '', isNew: !!e.new, buzz: e.buzz || '', free: /\bfree\b/i.test(e.t || ''),
+      g: uniq((CAT_G[cat] || []).concat(...G_RX.filter(r => r[0].test(e.t + ' ' + (e.v || '') + ' ' + (e.cat || ''))).map(r => r[1]))), u: e.u || '', tmu: e.tmu || '', src: e.src || '', isNew: !!e.new, buzz: e.buzz || '', free: !!e.free || /\bfree\b/i.test(e.t || ''),
       img: e.img || '',
     });
   }
@@ -298,7 +320,7 @@ window.BR = window.BR || {};
           k: 'g:' + s.id, gid: s.id, t: s.t, v: s.v, h: s.h, prop: gi.pp.prop || s.h, area: gi.pp.area, d,
           tm: tt.map(x => x.t).join(' & '), tents: tt.map(x => x.tent), tent: tt.every(x => x.tent), raw,
           cat: s.cat, age: s.age || '', top: true, bravo: true, fb: isFBVenue(s.v + ' ' + s.h),
-          g: s.g || [], tags: s.tags || [], u: s.u || '', src: 'Desk show guide',
+          g: gWith(s.g, s.cat, s.age), tags: s.tags || [], u: s.u || '', src: 'Desk show guide',
         })));
       });
     });
@@ -314,7 +336,7 @@ window.BR = window.BR || {};
       const mk = d => push(Object.assign(base(), {
         k: ck, cid: i, t: c.t, v: c.v || '', h: c.h || '', prop: pp.prop || c.h || c.v || '', area: pp.area, d,
         tm: c.tm || '', cat: c.cat || 'festival', age: c.age || '', fb: cfb,
-        top: !!c.top, bravo: !!c.bravo, g: c.g || [], tags: c.tags || [], u: c.u || '', src: c.src || 'Desk notes', note: c.note || '',
+        top: !!c.top, bravo: !!c.bravo, g: gWith(c.g, c.cat, c.age), tags: c.tags || [], u: c.u || '', src: c.src || 'Desk notes', note: c.note || '',
         sel: !!c.sel, ongoing: (!c.d && c.from && !c.weekly && !c.sel) ? c.to : '', free: (c.tags || []).includes('free'),
       }));
       if (c.d) {
@@ -330,7 +352,7 @@ window.BR = window.BR || {};
     // 3 · the live listings, folded into the desk's entries wherever they are the same show
     const E = (D.events && D.events.events) || [];
     E.forEach(e => {
-      if (!e.d || e.d < from || e.d > horizon) return;
+      if (!e.d || e.d < from || e.d > horizon || WORK_SKIP.test(e.t || '')) return;
       const tk = toks(e.t), pp = propOf(e.v);
       const gi = gIdx.find(g => sameName(tk, g.tk) && propOk(pp, g.pp));
       if (gi) {
@@ -370,6 +392,13 @@ window.BR = window.BR || {};
     // a listing for a desk-noted show on a night the desk did not list still belongs on the same card
     const cKeys = new Set(all.filter(o => o.k[0] === 'c').map(o => o.k.slice(2)));
     all.forEach(o => { if (o.k[0] === 's' && cKeys.has(o.k.slice(2))) o.k = 'c:' + o.k.slice(2); });
+    all.forEach(o => {                // guest types: on-property for first stays, romance for proposals, never kids at 18+/21+
+      let g = o.g.slice();
+      if (o.fb) g.push('first-fb');
+      if (g.includes('romance')) g.push('engaged', 'newlyweds');
+      if (/18\+|21\+/.test(o.age || '')) g = g.filter(k => k !== 'family' && k !== 'teens');
+      o.g = uniq(g);
+    });
 
     // 4 · times, counts and the sell-out estimate
     const dates = {};
@@ -384,6 +413,42 @@ window.BR = window.BR || {};
     BR.byId = new Map(all.map(o => [o.id, o]));
     BR.byKey = new Map();
     all.slice().sort(byTime).forEach(o => { if (!BR.byKey.has(o.k)) BR.byKey.set(o.k, []); BR.byKey.get(o.k).push(o); });
+    // guest types a place earns from its own tags, so every guest-type chip finds good matches
+    const enrich = (x, rules) => {
+      if (x._g) return; x._g = 1;
+      const s = [(x.tags || []).join(' '), (x.cuisine || []).join(' '), x.n, x.kind, x.cat].join(' ');
+      let g = (x.g || []).slice();
+      rules.forEach(([rx, add]) => { if (rx.test(s)) g = g.concat(add); });
+      if (x.fb) g.push('first-fb', 'access');
+      x.g = uniq(g);
+    };
+    const DIN_G = [
+      [/views|rooftop|revolving|glass dome|photo|neon|Lake of Dreams|fountain/i, ['photo', 'romance']],
+      [/sports-bar|UFC|football/i, ['sports', 'guys']],
+      [/romantic|proposal|special-occasion|celebration/i, ['anniversary', 'newlyweds', 'engaged']],
+      [/healthy|smoothies|wellness/i, ['active', 'relax']],
+      [/tasting-menu|michelin|celebrity-chef|omakase|caviar/i, ['foodie', 'vip']],
+      [/quick|food hall|foodhall|casual|budget|24-hours|burgers|pizza|tacos/i, ['budget']],
+      [/buffet/i, ['family', 'group', 'first-timer', 'access']],
+      [/classic-vegas|iconic|Rat Pack|1950s|old-school|supper/i, ['first-timer', 'veteran', 'couple-older']],
+      [/live-music|piano|jazz/i, ['music']],
+      [/brunch|bottomless|endless Champagne|party brunch/i, ['ladies', 'bachelorette', 'group']],
+      [/cafe|coffee|bakery|pastry|food hall|foodhall/i, ['access', 'family']],
+      [/speakeasy|hidden|cocktails|mezcal|tiki/i, ['couple-young', 'veteran']],
+      [/drag/i, ['lgbtq']],
+    ];
+    const ATT_G = [
+      [/views|photo|light|iconic|garden|\bsign\b|fountain|wheel|neon|art/i, ['photo']],
+      [/\bfree\b/i, ['budget']],
+      [/spa|pool|massage|hydrotherapy|wellness/i, ['relax']],
+      [/museum|history|exhibit|art\b|science/i, ['culture', 'access']],
+      [/hiking|golf|zipline|climb|kayak|bowling|laser tag|go-karts|ski/i, ['active']],
+      [/thrill|coaster|SkyJump|zipline|supercars|shooting|helicopter/i, ['thrill']],
+      [/wedding|vow|chapel/i, ['engaged', 'newlyweds', 'romance']],
+      [/shopping|outlet|luxury/i, ['ladies', 'vip']],
+    ];
+    ((D.dining && D.dining.items) || []).forEach(r => enrich(r, DIN_G));
+    ((D.attractions && D.attractions.items) || []).forEach(a => enrich(a, ATT_G));
     BR.attrById = new Map(((D.attractions && D.attractions.items) || []).map(a => [a.id, a]));
     BR.dinById = new Map(((D.dining && D.dining.items) || []).map(r => [r.id, r]));
     BR.guideById = new Map(G.map(s => [s.id, s]));
