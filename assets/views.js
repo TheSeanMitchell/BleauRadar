@@ -143,7 +143,7 @@
   const KINDS = [['restaurant', 'Restaurants'], ['bar', 'Bars & Lounges'], ['cafe', 'Cafés & Coffee'], ['foodhall', 'Food Hall & Quick Bites'], ['club', 'Nightclubs & Dayclubs']];
   const MEAL = { breakfast: 'Breakfast', brunch: 'Brunch', lunch: 'Lunch', dinner: 'Dinner', late: 'Late night', '24h': '24 hours' };
   const MEALS = [['breakfast', 'Breakfast'], ['brunch', 'Brunch'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['late', 'Late night']];
-  const has = (r, t) => (r.tags || []).includes(t);
+  const has = (r, t) => (r.tags || []).some(x => x.toLowerCase().replace(/\s+/g, '-') === t);
   const SPECIALS = [
     ['romantic', 'Romantic · date night', r => has(r, 'romantic') || (r.g || []).includes('romance')],
     ['proposal', 'Proposal-worthy', r => has(r, 'proposal') || (r.g || []).includes('engaged')],
