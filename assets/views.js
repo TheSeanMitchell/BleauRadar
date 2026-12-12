@@ -31,14 +31,17 @@
   }
   // the desk books a lot through Vegas.com: open its page for this show (a search limited to vegas.com)
   // the show's own Vegas.com page when its name matches Vegas.com's show list, otherwise a search limited to vegas.com
-  const VC_STOP = new Set(['las', 'vegas', 'show', 'shows', 'the', 'live', 'at', 'in', 'a', 'of', 'and']);
-  const vcToks = s => BR.fold(s).split(/[^a-z0-9]+/).filter(w => w && !VC_STOP.has(w));
+  const VC_STOP = new Set(['las', 'vegas', 'show', 'shows', 'the', 'live', 'at', 'in', 'a', 'of', 'and', 'by']);
+  const vcToks = s => BR.fold(s).replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(w => w && !VC_STOP.has(w));
   let VC = null;
   function vcHref(t) {
-    if (!VC) VC = (((BR.D && BR.D.vegascom) || {}).shows || []).map(u => ({ u, k: vcToks(u.split('/').slice(-2)[0].replace(/-/g, ' ')) }))
+    // Cirque pages are one word under cirque-du-soleil/ (o-las-vegas, ka-las-vegas): the category joins the name
+    if (!VC) VC = (((BR.D && BR.D.vegascom) || {}).shows || []).map(u => { const p = u.split('/'), k = vcToks(p[p.length - 2].replace(/-/g, ' '));
+      return { u, k: k.length === 1 && /cirque/.test(p[p.length - 3]) ? k.concat(vcToks(p[p.length - 3].replace(/-/g, ' '))) : k }; })
       .filter(x => x.k.length).sort((a, b) => b.k.length - a.k.length);
     const tt = new Set(vcToks(cleanT(t)));
-    const hit = tt.size && VC.find(x => x.k.length >= Math.min(2, tt.size) && x.k.every(w => tt.has(w)));
+    const hit = tt.size && (VC.find(x => x.k.length >= Math.min(2, tt.size) && x.k.every(w => tt.has(w))) ||
+      (tt.size >= 3 && VC.find(x => [...tt].every(w => x.k.includes(w)))));
     return hit ? hit.u : 'https://www.google.com/search?q=' + encodeURIComponent('site:vegas.com ' + cleanT(t));
   }
   function tix(o, compact) {
@@ -491,6 +494,7 @@
         '<h4 class="title">' + esc(name) + '</h4><div class="venue">' + esc(x.event && x.event !== name ? x.event : (x.venue || '')) + '</div>' +
         (x.note ? '<div class="feat">' + esc(x.note) + '</div>' : '') + '<div class="acts">' + bravoBtn(name, false) +
         (x.ticket_url ? ext(safeUrl(x.ticket_url), 'Tickets', 'btn tm') : ext(BR.tmHref({ t: name }), 'Ticketmaster', 'btn tm')) +
+        ext(vcHref(name), 'Vegas.com', 'btn ghost', 'Find this show on Vegas.com') +
         (x.src_url ? ext(safeUrl(x.src_url), esc(x.src || 'Source'), 'btn ghost') : '') +
         (!live && x.onsale_ts ? '<button type="button" class="ic" data-act="os-ics" data-i="' + i + '" title="Calendar reminder for the on-sale">' + icon('cal') + '</button>' : '') +
         '</div></article>';
