@@ -3,7 +3,7 @@ name: Refresh the listings
 on:
   schedule:
     # Five times a day (UTC). In Las Vegas winter time: 5 AM, 9 AM, 1 PM, 5 PM and 9 PM.
-    - cron: '0 1,5,13,17,21 * * *'
+    - cron: '0 1,5,8,13,17,20,21 * * *'
   workflow_dispatch:        # "Run workflow" button on the Actions tab
   push:
     branches: [ main ]
