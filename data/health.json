@@ -1,11 +1,11 @@
 {
- "built_utc": "2026-12-12T13:58:02Z",
- "build_seconds": 45.9,
- "events": 7714,
+ "built_utc": "2026-12-12T14:12:08Z",
+ "build_seconds": 56.7,
+ "events": 7715,
  "next_7_days": 517,
- "next_30_days": 1855,
- "next_90_days": 4656,
- "fontainebleau_events": 94,
+ "next_30_days": 1856,
+ "next_90_days": 4657,
+ "fontainebleau_events": 95,
  "venues": 162,
  "by_group": {
   "festival": 168,
@@ -16,7 +16,7 @@
   "concert": 554,
   "comedy": 2037,
   "attraction": 417,
-  "show": 46,
+  "show": 47,
   "theater": 2984,
   "lounge": 25,
   "adult": 1175,
@@ -30,17 +30,16 @@
  "sources": {
   "Concerts.Vegas later pages": "from the cache of 2026-12-12 05:16 UTC",
   "Party Portal Vegas scrapers": 7404,
-  "Fontainebleau calendar": 30,
+  "Fontainebleau calendar": 88,
   "Ticketmaster": "no key",
   "Vegas4Locals": 496,
-  "Fontainebleau calendar (kept from the last build)": 55,
-  "news raw": 1801,
-  "news kept": 355,
+  "news raw": 1805,
+  "news kept": 352,
   "news filtered": {
-   "off-topic": 235,
-   "not Vegas": 713,
+   "not Vegas": 734,
+   "off-topic": 236,
    "promo": 29,
-   "not a concierge topic": 172
+   "not a concierge topic": 171
   },
   "buzz marks": 0
  },
@@ -213,7 +212,5 @@
   "Wynn Nightlife XS (official)": 32,
   "Las Vegas (merged)": 7404
  },
- "errors": {
-  "Fontainebleau calendar": "HTTP Error 525: <none>"
- }
+ "errors": {}
 }
