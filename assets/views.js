@@ -30,7 +30,17 @@
       : '<button type="button" class="' + cls + '" data-act="bravo" data-t="' + esc(cleanT(t)) + '" title="' + title + ' (copies the name)">BRAVO</button>';
   }
   // the desk books a lot through Vegas.com: open its page for this show (a search limited to vegas.com)
-  const vcHref = t => 'https://www.google.com/search?q=' + encodeURIComponent('site:vegas.com ' + cleanT(t));
+  // the show's own Vegas.com page when its name matches Vegas.com's show list, otherwise a search limited to vegas.com
+  const VC_STOP = new Set(['las', 'vegas', 'show', 'shows', 'the', 'live', 'at', 'in', 'a', 'of', 'and']);
+  const vcToks = s => BR.fold(s).split(/[^a-z0-9]+/).filter(w => w && !VC_STOP.has(w));
+  let VC = null;
+  function vcHref(t) {
+    if (!VC) VC = (((BR.D && BR.D.vegascom) || {}).shows || []).map(u => ({ u, k: vcToks(u.split('/').slice(-2)[0].replace(/-/g, ' ')) }))
+      .filter(x => x.k.length).sort((a, b) => b.k.length - a.k.length);
+    const tt = new Set(vcToks(cleanT(t)));
+    const hit = tt.size && VC.find(x => x.k.length >= Math.min(2, tt.size) && x.k.every(w => tt.has(w)));
+    return hit ? hit.u : 'https://www.google.com/search?q=' + encodeURIComponent('site:vegas.com ' + cleanT(t));
+  }
   function tix(o, compact) {
     if (o.free) return o.u ? ext(safeUrl(o.u), 'Details', 'btn ghost') : '';
     return bravoBtn(o.t, o.bravo) + ext(BR.tmHref(o), 'Ticketmaster', 'btn tm', 'Ticketmaster') + ext(vcHref(o.t), 'Vegas.com', 'btn ghost', 'Find this show on Vegas.com') +
