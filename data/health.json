@@ -1,6 +1,6 @@
 {
- "built_utc": "2026-12-12T14:39:35Z",
- "build_seconds": 85.7,
+ "built_utc": "2026-12-12T14:42:00Z",
+ "build_seconds": 50.8,
  "events": 7714,
  "next_7_days": 516,
  "next_30_days": 1855,
@@ -34,13 +34,13 @@
   "Ticketmaster": "no key",
   "Vegas4Locals": 496,
   "just announced": 0,
-  "news raw": 1915,
-  "news kept": 364,
+  "news raw": 1916,
+  "news kept": 358,
   "news filtered": {
-   "not a concierge topic": 177,
-   "not Vegas": 802,
-   "off-topic": 262,
-   "promo": 32
+   "not a concierge topic": 175,
+   "not Vegas": 761,
+   "off-topic": 283,
+   "promo": 31
   },
   "buzz marks": 0
  },
