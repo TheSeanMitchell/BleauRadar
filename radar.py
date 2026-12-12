@@ -697,7 +697,10 @@ OFFTOPIC_RX = re.compile(
     r"senator|congress\w*|governor|legislat\w*|schools?|ccsd|students?|teachers?|wildfire|missing|abuse|assault|"
     r"robbery|burglar\w*|fentanyl|overdose|homeless\w*|eviction|mortgage|stocks?|shares|earnings call|"
     r"weather service|school district|sheriff|indicted|guilty|prison|jail|reservation codes|"
-    r"live ?stream\w*|watch (?:free|online|live))\b", re.I)
+    r"live ?stream\w*|watch (?:free|online|live)|crash\w*|fleeing|fled|disturbance|911)\b", re.I)
+# Stories about somewhere else that only share a Vegas name (Wynn Al Marjan, Rome's Colosseum, Sands in Macau)
+AWAY_RX = re.compile(r"al marjan|ras al khaimah|\bmaca[uo]\b|\brome\b|\bitaly\b|atlantic city|\bdubai\b|abu dhabi|"
+                     r"singapore|\bosaka\b|\bjapan\b|bahamas|biloxi|\breno\b|lake tahoe", re.I)
 
 
 def _spam(t):
@@ -758,7 +761,7 @@ def vegas_news(prior_items):
             if pp.why_promo(t, src or ""):
                 why["promo"] = why.get("promo", 0) + 1
                 continue
-            if _spam(t) or OFFTOPIC_RX.search(t) or sum(w in SPANISH for w in re.findall(r"[a-z\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1]+", t.lower())) >= 2:
+            if _spam(t) or OFFTOPIC_RX.search(t) or AWAY_RX.search(t) or sum(w in SPANISH for w in re.findall(r"[a-z\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1]+", t.lower())) >= 2:
                 why["off-topic"] = why.get("off-topic", 0) + 1
                 continue
             if not VEGAS_STRICT.search(t) and not (local and VENUE_RX.search(t)):
