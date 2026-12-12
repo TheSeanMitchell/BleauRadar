@@ -35,8 +35,12 @@
       (o.u ? ext(safeUrl(o.u), compact ? 'Site' : 'Official site', 'btn ghost', 'Official site') : '');
   }
   const iconLinks = (t, where, yt) => ext(BR.ytHref(t, yt), icon('play'), 'ic yt', 'Watch on YouTube') + ext(BR.mapHref(t, where), icon('pin'), 'ic', 'Open in Google Maps');
-  const addBtn = (ref, title) => '<button type="button" class="ic add" data-act="add" data-ref="' + esc(ref) + '" title="' + esc(title || 'Add to itinerary') +
-    '" aria-label="' + esc(title || 'Add to itinerary') + '">' + icon('plus') + '</button>';
+  // the + on a card turns into a ✓ once that show, restaurant or activity is in the guest's itinerary
+  const addBtn = (ref, title, name, date) => {
+    const inIt = name && BR.itinHas && BR.itinHas(name, date), tip = inIt ? 'In the itinerary · add another date or time' : (title || 'Add to itinerary');
+    return '<button type="button" class="ic add' + (inIt ? ' in' : '') + '" data-act="add" data-ref="' + esc(ref) + '" data-name="' + esc(name || '') +
+      (date ? '" data-date="' + esc(date) : '') + '" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + icon(inIt ? 'check' : 'plus') + '</button>';
+  };
   Object.assign(BR, { bravoBtn, ext });
 
   /* ---------- small pieces ---------- */
@@ -92,7 +96,7 @@
       '<h4 class="title">' + esc(o.t) + '</h4><div class="venue">' + esc(BR.venueTxt(o)) + '</div>' +
       (o.feat ? '<div class="feat">' + esc(o.feat.slice(0, 2).join(' · ')) + '</div>' : '') +
       '<div class="badges">' + badges(o) + '</div>' +
-      '<div class="acts">' + tix(o, true) + iconLinks(o.t, whereOf(o), o.cat === 'sports' ? 'highlights' : '') + addBtn('o:' + o.id) + '</div></article>';
+      '<div class="acts">' + tix(o, true) + iconLinks(o.t, whereOf(o), o.cat === 'sports' ? 'highlights' : '') + addBtn('o:' + o.id, '', o.t) + '</div></article>';
   };
   BR.showCard = function (g) {
     const o = g.best, first = g.occ[0], n = g.occ.length;
@@ -106,14 +110,14 @@
       (o.feat ? '<div class="feat">' + esc(o.feat.slice(0, 2).join(' · ')) + '</div>' : '') +
       '<div class="badges">' + badges(o) + '</div>' + (n > 1 ? '<div class="dchips">' + chips + '</div>' : '') +
       '<div class="acts">' + tix(o, true) + iconLinks(o.t, whereOf(o), o.cat === 'sports' ? 'highlights' : '') +
-      addBtn(n === 1 ? 'o:' + first.id : 'k:' + g.k, n === 1 ? 'Add to itinerary' : 'Pick a date to add') + '</div></article>';
+      addBtn(n === 1 ? 'o:' + first.id : 'k:' + g.k, n === 1 ? 'Add to itinerary' : 'Pick a date to add', o.t) + '</div></article>';
   };
   BR.evRow = function (o) {
     const cls = 'r' + (o.fb ? ' fb' : o.top ? ' top' : '') + (BR.isAdult(o) ? ' adult' : '');
     const t = o.times.length ? o.times.map((x, i) => o.tents && o.tents[i] ? '<i class="tent">' + esc(x) + '*</i>' : esc(x)).join('<br>') : (o.ongoing ? 'All day' : 'TBA');
     return '<div class="' + cls + '" data-open="o:' + o.id + '" tabindex="0"><div class="r-time">' + t + '</div><div class="r-main"><div class="r-title">' +
       (o.fb ? icon('star') + ' ' : '') + esc(o.t) + '</div><div class="r-sub">' + esc(BR.venueTxt(o)) + '</div><div class="badges">' + badges(o, true) +
-      '</div></div><div class="r-side">' + BR.risk(o) + addBtn('o:' + o.id) + '</div></div>';
+      '</div></div><div class="r-side">' + BR.risk(o) + addBtn('o:' + o.id, '', o.t) + '</div></div>';
   };
 
   const ACATS = [['immersive', 'Immersive & Experiences'], ['tour', 'Tours & Helicopters'], ['golf', 'Golf & Driving Ranges'], ['museum', 'Museums'],
@@ -130,7 +134,7 @@
       (short ? '' : '<div class="pline">' + esc(pr) + '</div>') +
       '<div class="hrs' + (st.open ? '' : ' closed') + '">' + icon('clock') + '<span>' + esc(st.open ? a.hrs : st.why + ' · ' + a.hrs) + '</span></div>' +
       '<div class="badges">' + placeBadges(a) + '</div>' +
-      '<div class="acts">' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Website', 'btn ghost') : ext('https://www.google.com/search?q=' + encodeURIComponent(a.n + ' Las Vegas official site'), 'Website', 'btn ghost', 'Find the official site')) + iconLinks(a.n, where) + addBtn('a:' + a.id) + '</div></article>';
+      '<div class="acts">' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Website', 'btn ghost') : ext('https://www.google.com/search?q=' + encodeURIComponent(a.n + ' Las Vegas official site'), 'Website', 'btn ghost', 'Find the official site')) + iconLinks(a.n, where) + addBtn('a:' + a.id, '', a.n) + '</div></article>';
   };
 
   const KIND = { restaurant: 'Restaurant', bar: 'Bar & Lounge', cafe: 'Café & Coffee', foodhall: 'Food Hall', nightclub: 'Nightclub', dayclub: 'Dayclub' };
@@ -182,7 +186,7 @@
       '<div class="meals">' + (r.meal || []).map(m => '<span>' + esc(MEAL[m] || m) + '</span>').join('') + '</div>' +
       '<div class="hrs">' + icon('clock') + '<span>' + esc(r.hrs || '') + '</span></div>' +
       '<div class="badges">' + placeBadges(r) + '</div>' +
-      '<div class="acts">' + reserveBtn(r) + (r.u ? ext(safeUrl(r.u), 'Website', 'btn ghost') : '') + iconLinks(r.n, where, 'restaurant') + addBtn('r:' + r.id) + '</div></article>';
+      '<div class="acts">' + reserveBtn(r) + (r.u ? ext(safeUrl(r.u), 'Website', 'btn ghost') : '') + iconLinks(r.n, where, 'restaurant') + addBtn('r:' + r.id, '', r.n) + '</div></article>';
   };
 
   /* ---------- long lists draw as you scroll (no cut-offs, no waiting) ---------- */
@@ -505,7 +509,7 @@
       g: gs.g, tags: gs.tags, u: gs.u, level: 1, why: ['No dated listings found: ask the box office'], times: [], tm: '' };
     const F = BR.F, inR = occs.filter(x => x.d >= F.from && x.d <= F.to).length;
     const list = occs.map(x => '<li class="' + (x.d >= F.from && x.d <= F.to ? 'inr' : '') + (x.id === focusId ? ' focus' : '') + '"><span class="md">' +
-      esc(BR.fmtDay(x.d)) + '</span><span class="mt">' + BR.timeHtml(x) + '</span>' + BR.risk(x) + addBtn('o:' + x.id) + '</li>').join('');
+      esc(BR.fmtDay(x.d)) + '</span><span class="mt">' + BR.timeHtml(x) + '</span>' + BR.risk(x) + addBtn('o:' + x.id, '', x.t, x.d) + '</li>').join('');
     const cls = ref.fb ? 'fb' : ref.top ? 'top' : BR.isAdult(ref) ? 'adult' : '';
     BR.openModal('<div class="m-head ' + cls + '">' + (ref.fb ? RIBBON : '') + '<div class="eyebrow">' + esc(BR.catLabel(ref.cat)) + '</div><h3>' + esc(ref.t) +
       '</h3><div class="m-venue">' + esc(BR.venueTxt(ref)) + '</div><div class="badges">' + badges(ref) + '</div></div>' +

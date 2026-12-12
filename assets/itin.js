@@ -2,7 +2,7 @@
    save it as an image or as a calendar file.  Kept on this computer only. */
 'use strict';
 (function (BR) {
-  const KEY = 'br.itin.v1';
+  const KEY = 'br.itin.v1', PAST = 'br.itin.past.v1', KEEP = 20;
   const { esc } = BR;
   const $ = s => document.querySelector(s);
   const blank = () => ({ guest: '', party: 2, from: '', to: '', notes: '', items: [] });
@@ -13,6 +13,24 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(BR.itin)); } catch (e) { /* private window */ }
     $('#itin-count').textContent = BR.itin.items.length;
+    markAdded();
+  }
+  // earlier itineraries, newest first: "New itinerary" files the current one here instead of erasing it
+  const past = () => { try { const x = JSON.parse(localStorage.getItem(PAST) || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+  const savePast = list => { try { localStorage.setItem(PAST, JSON.stringify(list.slice(0, KEEP))); } catch (e) { /* private window */ } };
+  const worthKeeping = it => it.items.length > 0 || !!(it.guest || '').trim();
+  function fileAway() { if (worthKeeping(BR.itin)) savePast([Object.assign({}, BR.itin, { saved: new Date().toISOString() })].concat(past())); }
+  const norm = s => String(s || '').trim().toLowerCase();
+  BR.itinHas = (name, date) => !!name && BR.itin.items.some(x => norm(x.title) === norm(name) && (!date || x.date === date));
+  function markAdded() {            // the ✓ on every card already in the itinerary, without redrawing the page
+    document.querySelectorAll('[data-act="add"][data-name]').forEach(b => {
+      if (!b.dataset.name) return;
+      const on = BR.itinHas(b.dataset.name, b.dataset.date);
+      if (on === b.classList.contains('in')) return;
+      b.classList.toggle('in', on);
+      const tip = on ? 'In the itinerary · add another date or time' : 'Add to itinerary';
+      b.title = tip; b.setAttribute('aria-label', tip); b.innerHTML = BR.icon(on ? 'check' : 'plus');
+    });
   }
   const sortItems = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.time || '') < (b.time || '') ? -1 : (a.time || '') > (b.time || '') ? 1 : 0;
   function byDay() {
@@ -36,6 +54,9 @@
   BR.itinAdd = function (item) {
     if (!item.date) { BR.toast('Pick a date first'); return; }
     const it = BR.itin;
+    if (it.items.some(x => norm(x.title) === norm(item.title) && x.date === item.date && (x.time || '') === (item.time || ''))) {
+      BR.toast('Already in the itinerary: ' + item.title + ', ' + BR.fmtDay(item.date)); return;
+    }
     item.id = 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     item.note = item.note || ''; item.time = item.time || '';
     it.items.push(item);
@@ -77,7 +98,30 @@
         '<div class="it-acts"><input type="date" value="' + esc(x.date) + '" data-f="date" aria-label="Date"><button type="button" class="ic" data-act="it-del" title="Remove" aria-label="Remove">' +
         BR.icon('x') + '</button></div></div>').join('') + '</div>').join('')
       : BR.empty('Nothing here yet. Use the <b>+</b> on any show, restaurant or activity to build the guest’s plan, or add your own line below.');
+    renderRecent();
   };
+  function renderRecent() {
+    const sel = $('#it-recent'); if (!sel) return;
+    const P = past();
+    sel.innerHTML = '<option value="">' + (P.length ? 'Recent itineraries (' + P.length + ')' : 'No earlier itineraries yet') + '</option>' +
+      P.map((x, i) => '<option value="' + i + '">' + esc((x.guest || 'No name') + (x.from ? ' · ' + BR.rangeTxt(x.from, x.to || x.from) : '') + ' · ' +
+        x.items.length + ' item' + (x.items.length === 1 ? '' : 's')) + '</option>').join('') +
+      (P.length ? '<option value="clear">Clear this list…</option>' : '');
+    sel.disabled = !P.length;
+  }
+  function openPast(v) {
+    const P = past();
+    if (v === 'clear') {
+      if (confirm('Clear the list of ' + P.length + ' earlier itinerar' + (P.length === 1 ? 'y' : 'ies') + ' on this computer? The one open now stays.')) { savePast([]); BR.toast('Earlier itineraries cleared'); }
+      renderRecent(); return;
+    }
+    const x = P[+v]; if (!x) return;
+    const rest = P.filter((_, i) => i !== +v);
+    savePast(worthKeeping(BR.itin) ? [Object.assign({}, BR.itin, { saved: new Date().toISOString() })].concat(rest) : rest);
+    BR.itin = Object.assign(blank(), x); delete BR.itin.saved;
+    save(); BR.renderItin(true);
+    BR.toast('Opened ' + (x.guest || 'the earlier itinerary') + ' · the one you had open is saved under Recent');
+  }
   BR.itinOpen = function () {
     const it = BR.itin;
     if (!it.from) { it.from = BR.F.from; it.to = BR.F.to; save(); }
@@ -121,12 +165,21 @@
     $('#it-copy').addEventListener('click', BR.itinCopy);
     $('#it-mail').addEventListener('click', BR.itinMail);
     $('#it-clear').addEventListener('click', BR.itinClear);
+    $('#it-recent').addEventListener('change', e => { const v = e.target.value; e.target.value = ''; if (v !== '') openPast(v); });
+    $('#it-show').addEventListener('click', () => {      // the whole site, set to the guest's stay
+      const it = BR.itin;
+      if (!it.from) { BR.toast('Set the arriving date first'); $('#it-from').focus(); return; }
+      BR.setRange(it.from, it.to && it.to >= it.from ? it.to : it.from, 'custom');
+      BR.itinClose();
+      const s = document.getElementById('overview'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      BR.toast('Showing everything for ' + BR.rangeTxt(BR.F.from, BR.F.to) + (it.guest ? ' · ' + it.guest : ''));
+    });
   };
-  BR.itinClear = function () {
-    const n = BR.itin.items.length;
-    if (!n && !BR.itin.guest) return;
-    if (!confirm('Start a new itinerary? This clears ' + n + ' item' + (n === 1 ? '' : 's') + ' and the guest details.')) return;
+  BR.itinClear = function () {            // nothing is lost: the current itinerary goes to the Recent list
+    const kept = worthKeeping(BR.itin);
+    if (kept) fileAway();
     BR.itin = blank(); save(); BR.renderItin(true);
+    BR.toast(kept ? 'Saved under Recent itineraries · new itinerary started' : 'New itinerary started');
   };
 
   /* ---------- exports ---------- */

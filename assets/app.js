@@ -31,6 +31,7 @@
     if (!(F.sel >= from && F.sel <= to)) F.sel = from;
     BR.refresh();
   }
+  BR.setRange = setRange;
   function whenRange(k) {
     const T = BR.today(), wd = BR.dow(T);
     if (k === 'today') return [T, T, 'day'];
@@ -90,6 +91,7 @@
   };
 
   /* ---------- search ---------- */
+  const APOS = /[’'‘`]/g;          // "drais" finds Drai's, "gilleys" finds Gilley's
   function buildIndex() {
     const idx = [];
     BR.byKey.forEach((occs, k) => {
@@ -109,14 +111,17 @@
     ((BR.D.dining && BR.D.dining.items) || []).forEach(r => idx.push({ type: 'Dining & bars', ref: 'r:' + r.id, t: r.n, fb: !!r.fb, top: !!r.top,
       sub: [(r.cuisine || []).join(', '), r.h && r.h !== r.n ? r.h : r.area, r.price].filter(Boolean).join(' · '),
       hay: BR.fold([r.n, r.h, r.area, (r.cuisine || []).join(' '), (r.tags || []).join(' '), r.chef, (r.meal || []).join(' '), BR.KIND[r.kind]].join(' ')) }));
+    idx.forEach(x => { x.hay = x.hay.replace(APOS, ''); });
     BR.sIdx = idx;
   }
   function runSearch(q) {
-    const box = $('#qres'), words = BR.fold(q).split(/\s+/).filter(Boolean);
+    const box = $('#qres'), words = BR.fold(q).replace(APOS, '').split(/\s+/).filter(Boolean);
     if (!words.length) { closeSearch(); return; }
     const phrase = words.join(' '), res = BR.sIdx.filter(x => words.every(w => x.hay.includes(w)));
-    const sw = x => BR.fold(x.t).startsWith(phrase) ? 1 : 0;
-    res.sort((a, b) => (b.fb - a.fb) || (sw(b) - sw(a)) || ((b.score || 0) - (a.score || 0)) || a.t.localeCompare(b.t));
+    // a name typed in full or a whole word of it comes first ("ka" puts KÀ before Kaskade), then Fontainebleau, then the rest
+    const bare = s => BR.fold(s).replace(APOS, '').replace(/[^a-z0-9+]+/g, ' ').trim(), pb = bare(phrase);
+    res.forEach(x => { const t = bare(x.t); x.sw = !pb ? 0 : t === pb ? 3 : (' ' + t + ' ').includes(' ' + pb + ' ') ? 2 : t.startsWith(pb) || pb.split(' ').every(w => t.includes(w)) ? 1 : 0; });
+    res.sort((a, b) => ((b.sw >= 2) - (a.sw >= 2)) || (b.fb - a.fb) || (b.sw - a.sw) || ((b.score || 0) - (a.score || 0)) || a.t.localeCompare(b.t));
     let html = '';
     ['Shows & events', 'Attractions & activities', 'Dining & bars'].forEach(g => {
       const r = res.filter(x => x.type === g); if (!r.length) return;

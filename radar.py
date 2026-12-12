@@ -74,7 +74,7 @@ CV_CACHE_FILE = "cv_cache.json"
 CV_DEEP_EVERY = 11 * 3600
 CV_CAP = {"city/las-vegas/": 2, "this-week/": 4, "venue/bodies-the-exhibition-at-the-luxor-hotel/": 2,
           "venue/battlebots-arena/": 4, "venue/athena-showlounge-at-alexis-park/": 6, "nightclubs/": 6, "dj-schedule/": 6}
-CV_STATE = {"deep": True, "cache": {}, "new": {}}
+CV_STATE = {"deep": True, "cache": {}, "new": {}, "cut": {}, "cut_old": set()}
 
 
 def _cv_events(page):
@@ -119,23 +119,29 @@ def _cv_events(page):
 
 
 def cv_listing(path):
-    """One Concerts.Vegas listing, every page up to the horizon (replaces the engine's reader). Never raises."""
+    """One Concerts.Vegas listing, every page up to the horizon (replaces the engine's reader). Never raises.
+    A listing that stops while its pages are still full (the site answers page 2 with page 1 again, a page fails, or
+    the page cap is reached) is "cut": the shows still running at that point go on past what the site showed."""
     horizon = time.time() + pp.LV_HORIZON_DAYS * 86400
     cap = CV_CAP.get(path) or (10 if path.startswith("venue/") else 14)
-    out, deep, first, last = [], [], None, 0
+    out, deep, first, last, cut = [], [], None, 0, False
     for pg in range(1, cap + 1):
         if pg >= 3 and not CV_STATE["deep"]:
             out.extend(e for e in CV_STATE["cache"].get(path, []) if e.get("ts", 0) >= NOW - 43200)
+            cut = path in CV_STATE["cut_old"]
+            last = max([last] + [e["ts"] for e in out])
             break
         u = "https://concerts.vegas/" + path + ("" if pg == 1 else "?pagenum=%d" % pg)
         try:
             page = pp._fetch_page(u)
         except Exception as e:
             log("  [CV WARN] %s: %s" % (u, e))
+            cut = pg > 1
             break
         evs, n = _cv_events(page)
         key = evs and (evs[0]["artist"], evs[0]["ts"])
         if pg > 1 and key and key == first:        # a page number past the end can answer with page 1 again
+            cut = True                             # (O, Mystère and MJ ONE list only about two weeks this way)
             break
         first = first or key
         out.extend(evs)
@@ -146,6 +152,10 @@ def cv_listing(path):
             break
     else:
         pp.CV_PAGE_COVER[path] = last
+        cut = True
+    if cut and last:        # the shows on in the last week the listing reached: their dates go on past it
+        CV_STATE["cut"][path] = {(e["artist"], e.get("venue") or ""): e["date"] for e in sorted(out, key=lambda e: e["ts"])
+                                 if e["ts"] >= last - 7 * 86400}
     if CV_STATE["deep"]:
         CV_STATE["new"][path] = deep
     return path, out
@@ -798,6 +808,7 @@ def main():
     cvc = load_json(CV_CACHE_FILE, {})
     CV_STATE["deep"] = NOW - int(cvc.get("at") or 0) > CV_DEEP_EVERY
     if not CV_STATE["deep"]:
+        CV_STATE["cut_old"] = set(cvc.get("cut") or [])
         for e in cvc.get("events") or []:
             e.update({"src": "Concerts.Vegas", "city": "Las Vegas", "region": "vegas"})
             e.setdefault("time", "")
@@ -819,7 +830,7 @@ def main():
         keep = ("artist", "venue", "type", "group", "date", "ts", "time", "url", "venue_url")
         rows = [dict({k: e[k] for k in keep if e.get(k)}, _p=p) for p, evs in sorted(CV_STATE["new"].items()) for e in evs]
         if len(rows) >= 200:              # a failed read keeps the last good cache (and tries again next run)
-            write_json(CV_CACHE_FILE, {"at": NOW, "events": rows}, lines_key="events")
+            write_json(CV_CACHE_FILE, {"at": NOW, "cut": sorted(CV_STATE["cut"]), "events": rows}, lines_key="events")
         STATS["Concerts.Vegas later-page events"] = len(rows)
     cur = safe("Party Portal curated", lambda: pp.lv_curated_events(NOW, vg), [])
     fests = safe("festivals", lambda: [f for f in pp.festivals_json(NOW) if f.get("region") == "vegas"], [])
@@ -828,6 +839,21 @@ def main():
     fbev = safe("Fontainebleau calendar", fb_calendar, [])
     tmev, tm_onsale = safe("Ticketmaster", ticketmaster_vegas, ([], []))
     v4l = safe("Vegas4Locals", v4l_calendar, [])
+
+    def last_good(src, got, name):
+        """A source that fails this run keeps its listings from the last build for the dates it could not read: the
+        Fontainebleau site answered HTTP 525 on its second page on 12 Dec 2026, which dropped 57 of its 88 dates."""
+        if name not in ERRORS:
+            return got
+        reach = max([e["d"] for e in got] or [""])          # its pages come in date order: what it read, it read in full
+        keep = [e for e in (prior_ev or {}).get("events") or []
+                if e.get("src") == src and e.get("d", "") > reach and max(e.get("ts", 0), e.get("end", 0)) >= NOW - 43200]
+        if keep:
+            STATS[name + " (kept from the last build)"] = len(keep)
+            log("  [KEEP] %s failed after %s: %d later listings kept from the last build" % (name, reach or "the start", len(keep)))
+        return got + keep
+    fbev = last_good("Fontainebleau Las Vegas", fbev, "Fontainebleau calendar")
+    v4l = last_good("Vegas4Locals", v4l, "Vegas4Locals")
     log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d, Vegas4Locals %d"
         % (len(vg), len(cur), len(fests), len(fbev), len(tmev), len(v4l)))
 
@@ -867,7 +893,19 @@ def main():
     STATS["buzz marks"] = buzz_marks(events, news or (prior_news or {}).get("items") or [])
 
     if len(events) >= 60:
+        # show -> the last date its listing reached, when the site cut that listing short (see cv_listing) and no other
+        # listing of the same show reaches further (KÀ is cut on its theatre's page but runs to June on MGM Grand's)
+        reach = {}
+        for e in events:
+            k = norm(e["t"])[:40]
+            reach[k] = max(reach.get(k, ""), e["d"])
+        cut = {}
+        for m in CV_STATE["cut"].values():
+            for (t, v), d in m.items():
+                if d >= reach.get(norm(t)[:40], ""):
+                    cut[(t, v)] = max(cut.get((t, v), ""), d)
         write_json("events.json", {"updated": int(time.time()), "horizon_days": HORIZON_DAYS, "count": len(events),
+                                   "cut": sorted([t, v, d] for (t, v), d in cut.items()),
                                    "onsale": allsale, "events": events}, lines_key="events")
         log("[OK] events.json: %d events, %d on-sale alerts" % (len(events), len(allsale)))
     else:

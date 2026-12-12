@@ -574,3 +574,10 @@ table.gt { border-collapse: collapse; width: 100%; min-width: 1080px; font-size:
 .rz-n:hover b { color: #fff; }
 .rz-n.none { background: transparent; border-color: var(--line-2); color: var(--muted); cursor: default; font-size: 12px; }
 .rz.fb .rz-n.none { color: #9FB0CC; border-color: rgba(255, 255, 255, .16); }
+
+/* ---------- itinerary: recent list, stay button, ✓ on added cards ---------- */
+.it-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.it-tools select { flex: 1 1 210px; min-width: 0; height: 34px; }
+.it-tools .btn { height: 34px; }
+.ic.add.in, .card.fb .ic.add.in, .r.fb .ic.add.in { background: var(--navy); border-color: var(--navy); color: var(--gold-light); }
+.ic.add.in:hover { background: var(--gold); border-color: var(--gold); color: #fff; }

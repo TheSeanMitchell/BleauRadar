@@ -3,7 +3,8 @@ name: Refresh the listings
 on:
   schedule:
     # Six times a day (UTC). In Las Vegas winter time: midnight, 5 AM, 9 AM, noon, 5 PM and 9 PM.
-    - cron: '0 1,5,8,13,17,20 * * *'
+    # Seven minutes past the hour: GitHub delays or drops scheduled runs at the top of the hour when it is busy.
+    - cron: '7 1,5,8,13,17,20 * * *'
   workflow_dispatch:        # "Run workflow" button on the Actions tab
   push:
     branches: [ main ]

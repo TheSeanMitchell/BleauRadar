@@ -95,7 +95,7 @@ window.BR = window.BR || {};
   const R_ = (n, area, rx, u, kind) => [n, area, rx, u || '', kind || 'Resort'];
   const PROPS = [
     R_('Fontainebleau', 'Fontainebleau', FB_RX, 'https://www.fontainebleaulasvegas.com'),
-    R_('Sphere', 'Center Strip', /\bsphere\b/i, 'https://www.thespherevegas.com', 'Venue'),
+    R_('Sphere', 'Center Strip', /\bsphere\b/i, 'https://www.thesphere.com', 'Venue'),
     R_('Allegiant Stadium', 'South Strip', /allegiant/i, 'https://www.allegiantstadium.com', 'Stadium'),
     R_('T-Mobile Arena', 'South Strip', /t-?mobile arena|toshiba plaza/i, 'https://www.t-mobilearena.com', 'Arena'),
     R_('Resorts World', 'North Strip', /resorts world|\bzouk\b|\bayu\b|crockfords|conrad las vegas|hilton las vegas|famous foods/i, 'https://www.rwlasvegas.com'),
@@ -113,12 +113,12 @@ window.BR = window.BR || {};
     R_('The LINQ', 'Center Strip', /\blinq\b|jimmy kimmel|high roller|brooklyn bowl|magician'?s room|mat franco/i, 'https://www.caesars.com/linq'),
     R_('Flamingo', 'Center Strip', /flamingo(?! rd)|bugsy/i, 'https://www.caesars.com/flamingo-las-vegas'),
     R_('Horseshoe', 'Center Strip', /horseshoe|bally'?s|laugh factory|x rocks|jubilee theat/i, 'https://www.caesars.com/horseshoe-las-vegas'),
-    R_('The Cromwell', 'Center Strip', /cromwell|drai'?s/i, 'https://www.caesars.com/the-cromwell'),
+    R_('Vanderpump Hotel (was The Cromwell)', 'Center Strip', /vanderpump hotel|cromwell|drai'?s/i, 'https://www.caesars.com/vanderpump-hotel'),
     R_('Paris Las Vegas', 'Center Strip', /\bparis\b|eiffel/i, 'https://www.caesars.com/paris-las-vegas'),
     R_('Bellagio', 'Center Strip', /bellagio|\bo theat/i, 'https://bellagio.mgmresorts.com'),
-    R_('The Cosmopolitan', 'Center Strip', /cosmopolitan|\bcosmo\b|marquee|the chelsea/i, 'https://cosmopolitan.mgmresorts.com'),
+    R_('The Cosmopolitan', 'Center Strip', /cosmopolitan|\bcosmo\b|marquee|the chelsea/i, 'https://cosmopolitanlasvegas.mgmresorts.com'),
     R_('Planet Hollywood', 'Center Strip', /planet hollywood|zappos theat|bakkt|\bv[1-3]? (v )?theat|saxe theat|miracle mile|sin city theat|ph live/i, 'https://www.caesars.com/planet-hollywood'),
-    R_('ARIA & Vdara', 'Center Strip', /\baria\b|vdara|\bjewel\b|liquid pool/i, 'https://aria.mgmresorts.com'),
+    R_('ARIA & Vdara', 'Center Strip', /\baria\b|vdara|\bjewel\b|liquid pool|shops at crystals|toca madera/i, 'https://aria.mgmresorts.com'),
     R_('Waldorf Astoria', 'Center Strip', /waldorf/i, ''),
     R_('Park MGM & NoMad', 'Center Strip', /park mgm|nomad|dolby live|on the record|eataly/i, 'https://parkmgm.mgmresorts.com'),
     R_('MGM Grand', 'South Strip', /mgm grand|k[aà] theat|hakkasan|wet republic|copperfield|garden arena|jabbawockeez/i, 'https://mgmgrand.mgmresorts.com'),
@@ -130,8 +130,8 @@ window.BR = window.BR || {};
     R_('Virgin Hotels', 'Off-Strip', /virgin hotels?|theater at virgin|24 oxford/i, 'https://virginhotelslv.com'),
     R_('Palms', 'Off-Strip', /\bpalms\b|pearl concert|ghostbar|apex social/i, 'https://www.palms.com'),
     R_('Rio', 'Off-Strip', /\brio\b|penn ?& ?teller theat|comedy cellar|voodoo/i, 'https://www.riolasvegas.com'),
-    R_('Gold Coast', 'Off-Strip', /gold coast/i, 'https://www.goldcoastcasino.com'),
-    R_('The Orleans', 'Off-Strip', /orleans/i, 'https://www.orleanscasino.com'),
+    R_('Gold Coast', 'Off-Strip', /gold coast/i, 'https://goldcoast.boydgaming.com'),
+    R_('The Orleans', 'Off-Strip', /orleans/i, 'https://orleans.boydgaming.com'),
     R_('South Point', 'Off-Strip', /south point/i, 'https://southpointcasino.com'),
     R_('Tuscany', 'Off-Strip', /tuscany|copa room/i, 'https://www.tuscanylv.com'),
     R_('Alexis Park', 'Off-Strip', /alexis park|athena showlounge|pegasus showroom|modern showrooms/i, 'https://www.alexispark.com'),
@@ -141,10 +141,11 @@ window.BR = window.BR || {};
     R_('Palace Station', 'Off-Strip', /palace station/i, 'https://www.palacestation.com'),
     R_('Santa Fe Station', 'Off-Strip', /santa fe station|chrome showroom/i, 'https://www.santafestation.com'),
     R_('Boulder Station', 'Off-Strip', /boulder station|railhead/i, 'https://www.boulderstation.com'),
-    R_('Sam\'s Town', 'Off-Strip', /sam'?s town/i, 'https://www.samstownlv.com'),
+    R_('Sam\'s Town', 'Off-Strip', /sam'?s town/i, 'https://samstownlv.boydgaming.com'),
     R_('Aliante', 'Off-Strip', /aliante/i, 'https://aliante.com'),
     R_('Thomas & Mack · UNLV', 'Off-Strip', /thomas ?& ?mack|\bunlv\b|cox pavilion|nicholas j\.? horn|artemus ham/i, 'https://www.unlvtickets.com', 'Arena'),
     R_('Las Vegas Motor Speedway', 'Off-Strip', /motor speedway|\blvms\b/i, 'https://www.lvms.com', 'Venue'),
+    R_('Town Square', 'Off-Strip', /town square/i, 'https://tslv.com', 'Venue'),
     R_('Circa', 'Downtown', /\bcirca\b|stadium swim|legacy club/i, 'https://www.circalasvegas.com'),
     R_('Golden Nugget', 'Downtown', /golden nugget/i, 'https://www.goldennugget.com/las-vegas/'),
     R_('The D', 'Downtown', /\bthe d\b/i, 'https://www.thed.com'),
@@ -152,13 +153,14 @@ window.BR = window.BR || {};
     R_('El Cortez', 'Downtown', /el cortez/i, 'https://elcortezhotelcasino.com'),
     R_('Downtown Grand', 'Downtown', /downtown grand/i, 'https://www.downtowngrand.com'),
     R_('Four Queens', 'Downtown', /four queens|hugo'?s cellar/i, 'https://www.fourqueens.com'),
-    R_('Fremont Hotel', 'Downtown', /fremont hotel|fremont casino/i, 'https://www.fremontcasino.com'),
+    R_('Fremont Hotel', 'Downtown', /fremont hotel|fremont casino/i, 'https://fremont.boydgaming.com'),
     R_('Golden Gate', 'Downtown', /golden gate/i, 'https://www.goldengatecasino.com'),
     R_('Binion\'s', 'Downtown', /binion/i, 'https://www.binions.com'),
-    R_('Main Street Station', 'Downtown', /main street station/i, 'https://www.mainstreetcasino.com'),
-    R_('California', 'Downtown', /california hotel|\bthe cal\b/i, 'https://www.thecal.com'),
+    R_('Main Street Station', 'Downtown', /main street station/i, 'https://mainstreet.boydgaming.com'),
+    R_('California', 'Downtown', /california hotel|\bthe cal\b/i, 'https://thecal.boydgaming.com'),
+    R_('Notoriety', 'Downtown', /notoriety/i, 'https://www.notorietylive.com', 'Venue'),
     R_('The Smith Center', 'Downtown', /smith center|reynolds hall|myron'?s|symphony park/i, 'https://www.thesmithcenter.com', 'Venue'),
-    R_('Fremont Street & Arts District', 'Downtown', /fremont|slotzilla|container park|arts district|mob museum|neon museum|downtown las vegas/i, 'https://vegasexperience.com', 'Venue'),
+    R_('Fremont Street & Arts District', 'Downtown', /fremont|slotzilla|container park|arts district|mob museum|neon museum|downtown las vegas/i, 'https://fremontstreetexperience.com', 'Venue'),
     R_('Red Rock Resort', 'Summerlin', /red rock (casino|resort)/i, 'https://www.redrockresort.com'),
     R_('Durango', 'Summerlin', /durango/i, 'https://www.durangoresort.com'),
     R_('Summerlin & Las Vegas Ballpark', 'Summerlin', /las vegas ballpark|summerlin|suncoast|rampart/i, '', 'Venue'),
@@ -167,10 +169,23 @@ window.BR = window.BR || {};
     R_('Henderson', 'Henderson', /henderson|lee'?s family forum|dollar loan center|sunset station|lake las vegas/i, '', 'Venue'),
   ];
   const AREAS = ['Fontainebleau', 'North Strip', 'Center Strip', 'South Strip', 'Downtown', 'Off-Strip', 'Summerlin', 'Henderson', 'Day trip'];
+  // smaller places that are not a resort still get their part of town, so the area filter finds them
+  const AREA_ONLY = [
+    [/backstage bar|doberman drawing|third street|fremont east|downtown container/i, 'Downtown'],
+    [/ethel m\b|ethel m chocolate/i, 'Henderson'],
+    [/opportunity village|winchester dondero|desert breeze/i, 'Off-Strip'],
+    [/pavilion center/i, 'Summerlin'],
+    [/hard rock cafe/i, 'South Strip'],
+    [/\bprimm\b|hoover dam|red rock canyon|valley of fire|grand canyon|mount charleston|lake mead/i, 'Day trip'],
+  ];
   function propOf() {
     for (let i = 0; i < arguments.length; i++) {
       const n = arguments[i]; if (!n) continue;
       for (const p of PROPS) if (p[2].test(n)) return { prop: p[0], area: p[1] };
+    }
+    for (let i = 0; i < arguments.length; i++) {
+      const n = arguments[i]; if (!n) continue;
+      for (const a of AREA_ONLY) if (a[0].test(n)) return { prop: '', area: a[1] };
     }
     return { prop: '', area: '' };
   }
@@ -263,7 +278,11 @@ window.BR = window.BR || {};
   /* ---------- the same show under two names ---------- */
   const STOP = new Set(('the a an by of and at in on with live show shows las vegas lv presents presented starring featuring feat ft ' +
     'cirque du soleil tickets ticket tour residency concert experience official night nights vs 2026 2027').split(' '));
-  const toks = t => fold(t).replace(/[’'"“”]/g, '').replace(/&/g, ' and ').split(/[^a-z0-9+]+/).filter(w => w && !STOP.has(w));
+  const toks = t => {      // a name made only of common words ("Vegas! The Show") keeps them, or it would match nothing
+    const all = fold(t).replace(/[’'"“”]/g, '').replace(/&/g, ' and ').split(/[^a-z0-9+]+/).filter(Boolean), w = all.filter(x => !STOP.has(x));
+    return w.length ? w : all.filter(x => !/^(the|a|an|at|of|and|in|on)$/.test(x));
+  };
+  const within = (a, b) => b.length > 0 && b.every(w => a.includes(w));     // every word of b is in a
   function sameName(a, b) {
     if (!a.length || !b.length) return false;
     const A = new Set(a), B = new Set(b);
@@ -340,7 +359,8 @@ window.BR = window.BR || {};
   };
 
   BR.build = function () {
-    const D = BR.D || {}, T = today(), from = addDays(T, -1), horizon = addDays(T, 200);
+    // from today on: the finder never shows yesterday, so search and the date lists must not either
+    const D = BR.D || {}, T = today(), from = T, horizon = addDays(T, 200);
     const cfg = D.config || {}, topRx = nameRx(cfg.top_names), bravoRx = nameRx(cfg.bravo_names);
     const occ = []; let seq = 0;
     const push = o => { o.id = 'o' + (seq++); occ.push(o); return o; };
@@ -394,7 +414,8 @@ window.BR = window.BR || {};
     E.forEach(e => {
       if (!e.d || e.d < from || e.d > horizon || WORK_SKIP.test(e.t || '')) return;
       const tk = toks(e.t), pp = propOf(e.v);
-      const gi = gIdx.find(g => sameName(tk, g.tk) && propOk(pp, g.pp));
+      // the same show: the same name, or (at the same resort) a longer listing name holding the desk's short one ("MJ Live")
+      const gi = gIdx.find(g => (sameName(tk, g.tk) && propOk(pp, g.pp)) || (pp.prop && pp.prop === g.pp.prop && within(tk, g.tk)));
       if (gi) {
         if (!(gSeen[gi.s.id] > e.d)) gSeen[gi.s.id] = e.d;
         if (gm && e.d >= gFirst && e.d <= gLast) { const o = gOcc.get(gi.s.id + '|' + e.d); if (o) absorb(o, e, tk, gi.tk); return; }
@@ -427,11 +448,14 @@ window.BR = window.BR || {};
         days(addDays(e.d, 1), [last, stop, horizon].sort()[0]).forEach(d => { push(Object.assign({}, o, { d, tm: '' })); });
       }
     });
-    // a desk-guide show whose listings stop short (O and Mystère list about two weeks ahead) carries on in its usual weekly
-    // pattern for two months past the guide month, marked "Usual schedule" so nobody quotes a date without checking it
-    if (gm) {
+    // a desk-guide show whose listing the site cuts short (O, Mystère and MJ ONE list only about two weeks ahead) carries on
+    // in its usual weekly pattern for two months past the guide month, marked "Usual schedule" so nobody quotes a date
+    // without checking it. A show whose listing simply ends is never carried on: it may be closing.
+    const CUT = ((D.events && D.events.cut) || []).map(c => ({ tk: toks(c[0]), pp: propOf(c[1]) }));
+    if (gm && CUT.length) {
       const until = [addDays(gLast, 62), horizon].sort()[0];
       gIdx.forEach(gi => {
+        if (!CUT.some(c => (sameName(c.tk, gi.tk) && propOk(c.pp, gi.pp)) || (c.pp.prop && c.pp.prop === gi.pp.prop && within(c.tk, gi.tk)))) return;
         const s = gi.s, after = gSeen[s.id] > gLast ? gSeen[s.id] : gLast, start = addDays(after, 1);
         days(start > from ? start : from, until).forEach(d => {
           const raw = (s.w || [])[(dow(d) + 6) % 7], tt = guideTimes(raw);

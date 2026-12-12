@@ -226,6 +226,10 @@
 <aside class="drawer" id="itin" aria-label="Guest itinerary" aria-hidden="true">
   <div class="drawer-h"><div><div class="eyebrow">Concierge</div><h3>Guest itinerary</h3></div><button type="button" class="icon-btn" id="itin-close" aria-label="Close the itinerary"><svg class="i" aria-hidden="true"><use href="#i-x"></use></svg></button></div>
   <div class="drawer-body">
+    <div class="it-tools">
+      <select id="it-recent" aria-label="Open an earlier itinerary"></select>
+      <button type="button" class="btn ghost" id="it-show"><svg class="i" aria-hidden="true"><use href="#i-cal"></use></svg>Show listings for these dates</button>
+    </div>
     <div class="itin-meta">
       <label class="full">Guest name <input type="text" id="it-guest" placeholder="e.g. Mr. &amp; Mrs. Rivera" autocomplete="off"></label>
       <label>Arriving <input type="date" id="it-from"></label>
@@ -249,7 +253,7 @@
     <button type="button" class="btn ghost" id="it-ics"><svg class="i" aria-hidden="true"><use href="#i-cal"></use></svg>Calendar</button>
     <button type="button" class="btn ghost" id="it-copy"><svg class="i" aria-hidden="true"><use href="#i-copy"></use></svg>Copy text</button>
     <button type="button" class="btn ghost" id="it-mail"><svg class="i" aria-hidden="true"><use href="#i-mail"></use></svg>Email</button>
-    <button type="button" class="link-btn danger" id="it-clear">New itinerary</button>
+    <button type="button" class="link-btn" id="it-clear" title="Saves this one under Recent itineraries, then starts a blank one">New itinerary</button>
   </div>
 </aside>
 
