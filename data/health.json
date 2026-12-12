@@ -1,12 +1,12 @@
 {
- "built_utc": "2026-12-12T14:12:08Z",
- "build_seconds": 56.7,
- "events": 7715,
- "next_7_days": 517,
- "next_30_days": 1856,
- "next_90_days": 4657,
+ "built_utc": "2026-12-12T14:39:35Z",
+ "build_seconds": 85.7,
+ "events": 7714,
+ "next_7_days": 516,
+ "next_30_days": 1855,
+ "next_90_days": 4656,
  "fontainebleau_events": 95,
- "venues": 162,
+ "venues": 161,
  "by_group": {
   "festival": 168,
   "special": 1,
@@ -14,7 +14,7 @@
   "culinary": 1,
   "dayclub": 44,
   "concert": 554,
-  "comedy": 2037,
+  "comedy": 2036,
   "attraction": 417,
   "show": 47,
   "theater": 2984,
@@ -29,17 +29,18 @@
  "ticketmaster_key": false,
  "sources": {
   "Concerts.Vegas later pages": "from the cache of 2026-12-12 05:16 UTC",
-  "Party Portal Vegas scrapers": 7404,
+  "Party Portal Vegas scrapers": 7403,
   "Fontainebleau calendar": 88,
   "Ticketmaster": "no key",
   "Vegas4Locals": 496,
-  "news raw": 1805,
-  "news kept": 352,
+  "just announced": 0,
+  "news raw": 1915,
+  "news kept": 364,
   "news filtered": {
-   "not Vegas": 734,
-   "off-topic": 236,
-   "promo": 29,
-   "not a concierge topic": 171
+   "not a concierge topic": 177,
+   "not Vegas": 802,
+   "off-topic": 262,
+   "promo": 32
   },
   "buzz marks": 0
  },
@@ -210,7 +211,7 @@
   "No Cover las-vegas-hip-hop-club": 0,
   "No Cover las-vegas-dayclub": 0,
   "Wynn Nightlife XS (official)": 32,
-  "Las Vegas (merged)": 7404
+  "Las Vegas (merged)": 7403
  },
  "errors": {}
 }
