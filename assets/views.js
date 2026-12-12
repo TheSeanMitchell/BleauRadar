@@ -72,6 +72,8 @@
     else if (o.usual) b.push('<span class="b b-tent" title="Projected from the desk guide’s weekly schedule: confirm the date before booking">Usual schedule · confirm</span>');
     else if (o.tent) b.push('<span class="b b-tent">Tentative</span>');
     if (o.free) b.push('<span class="b b-free">Free</span>');
+    const hol = o.d && BR.holiday(o.d);
+    if (hol && /Christmas|New Year/.test(hol)) b.push('<span class="b b-hol">' + esc(hol) + '</span>');
     if (!compact) b.push('<span class="b b-cat">' + esc(BR.catLabel(o.cat)) + '</span>');
     return b.join('');
   }
@@ -214,7 +216,20 @@
   BR.renderSummary = function () {
     const groups = BR.groups(BR.cur), fb = groups.filter(g => g.fb).length, hot = groups.filter(g => g.best.level >= 3).length;
     $('#f-sum').innerHTML = '<b>' + BR.cur.length + '</b> performances of <b>' + groups.length + '</b> shows &amp; events · <b>' + fb +
-      '</b> at Fontainebleau · <b>' + hot + '</b> with high sell-out risk · ' + esc(BR.rangeLabel());
+      '</b> at Fontainebleau · <b>' + hot + '</b> with high sell-out risk · ' + esc(BR.rangeLabel()) +
+      BR.deskTips(BR.F.from, BR.F.to).map((t, i) => (i ? '' : '<span class="f-tips-h">For these dates</span>') + '<p class="f-tip">' + t + '</p>').join('');
+  };
+  // the dates guests ask about most: one plain line each whenever the stay includes them
+  const TIPS = [
+    { md: ['12-24', '12-25'], t: '<b>Christmas Eve &amp; Christmas:</b> many restaurants serve set holiday menus or close early, and some shows go dark. Confirm hours and book early.' },
+    { md: ['12-31'], t: '<b>New Year’s Eve:</b> set menus and higher prices almost everywhere; Las Vegas Blvd closes to cars in the evening for the midnight fireworks, so plan rides early.' },
+    { md: ['01-01'], t: '<b>New Year’s Day:</b> reserve brunch ahead, and book airport cars early for guests checking out that morning.' },
+    { d: ['2027-01-06', '2027-01-09'], t: '<b>CES week, January 6–9:</b> the year’s biggest convention. Dinners, cars and shows book out: reserve well ahead.' },
+  ];
+  BR.deskTips = function (from, to) {
+    if (!from || !to) return [];
+    const mds = new Set(BR.days(from, to).map(d => d.slice(5)));
+    return TIPS.filter(x => x.md ? x.md.some(m => mds.has(m)) : from <= x.d[1] && to >= x.d[0]).map(x => x.t);
   };
   const kpi = (n, label, sub, cls) => '<div class="kpi' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + esc(label) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>';
   BR.renderGlance = function () {

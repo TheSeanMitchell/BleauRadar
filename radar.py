@@ -281,9 +281,13 @@ def fb_calendar():
     for _page in range(16):
         try:
             text = fetch(url, accept="text/calendar,*/*")
-        except Exception as e:
-            ERRORS["Fontainebleau calendar"] = str(e)[:140]
-            break
+        except Exception:
+            time.sleep(5)        # its Cloudflare errors (HTTP 525 on 12 Dec 2026) often clear on a second try
+            try:
+                text = fetch(url, accept="text/calendar,*/*")
+            except Exception as e:
+                ERRORS["Fontainebleau calendar"] = str(e)[:140]
+                break
         new, maxd = 0, last_max
         for ev in parse_ics(text):
             dt = _ics_dt(ev["DTSTART"])

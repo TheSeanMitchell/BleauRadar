@@ -361,6 +361,14 @@ window.BR = window.BR || {};
   BR.build = function () {
     // from today on: the finder never shows yesterday, so search and the date lists must not either
     const D = BR.D || {}, T = today(), from = T, horizon = addDays(T, 200);
+    // places: guest types also follow their own tags (a rooftop suits photos, a sportsbook sports fans, a $ spot value-minded guests)
+    const TAG_G = [[/views|rooftop|fountain/i, ['photo']], [/romantic|proposal/i, ['romance']], [/proposal/i, ['engaged']], [/special-occasion|celebration/i, ['anniversary']],
+      [/late-night|24-hours/i, ['party']], [/hidden-gem|speakeasy/i, ['veteran']], [/cheap eats|value/i, ['budget']], [/watch the game|sportsbook|sports bar/i, ['sports']], [/live music|live jazz|jazz/i, ['music']]];
+    [D.dining, D.attractions].forEach(L => ((L && L.items) || []).forEach(x => {
+      const t = (x.tags || []).join(' '), g = (x.g || []).concat(...TAG_G.filter(r => r[0].test(t)).map(r => r[1]));
+      if (x.price === '$' && /restaurant|cafe|foodhall/.test(x.kind || '')) g.push('budget');
+      x.g = uniq(g);
+    }));
     const cfg = D.config || {}, topRx = nameRx(cfg.top_names), bravoRx = nameRx(cfg.bravo_names);
     const occ = []; let seq = 0;
     const push = o => { o.id = 'o' + (seq++); occ.push(o); return o; };
@@ -480,6 +488,8 @@ window.BR = window.BR || {};
       if (o.fb) g.push('first-fb');
       if (g.includes('romance')) g.push('engaged', 'newlyweds');
       if (/18\+|21\+/.test(o.age || '')) g = g.filter(k => k !== 'family' && k !== 'teens');
+      // New Year's Eve parties are for grown-ups; fireworks, hockey and the cactus garden stay family-friendly
+      if (/new year|countdown|\bnye\b/i.test(o.t) && !o.fb && !/fireworks|knights|ethel m|cactus|america'?s party|family|kids/i.test(o.t)) g = g.filter(k => k !== 'family' && k !== 'teens');
       o.g = uniq(g);
     });
 
@@ -541,7 +551,7 @@ window.BR = window.BR || {};
   /* ---------- filters ---------- */
   const isAdult = o => o.cat === 'adult' || o.cat === 'nightlife' || o.cat === 'dayclub' || /18\+|21\+/.test(o.age || '');
   const isFamily = o => !isAdult(o) && !/1[3-7]\+/.test(o.age || '') &&
-    ((o.g || []).includes('family') || ['sports', 'holiday', 'magic', 'cirque', 'attraction'].includes(o.cat) || /^(all|[0-9]\+|1[0-2]\+)$/i.test(o.age || ''));
+    ((o.g || []).includes('family') || (['sports', 'holiday', 'magic', 'cirque', 'attraction'].includes(o.cat) && !(o.cat === 'holiday' && /new year|countdown|\bnye\b/i.test(o.t))) || /^(all|[0-9]\+|1[0-2]\+)$/i.test(o.age || ''));
   const priceLevel = p => !p || /free/i.test(p) ? 0 : (String(p).match(/\$/g) || []).length;
   function guestOk(g, F) {
     if (!F.guests.size) return true;
