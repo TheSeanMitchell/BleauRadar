@@ -584,6 +584,23 @@
     $('#news-list').innerHTML = list.map(i => '<a class="ni' + (i.fb ? ' fb' : '') + '" href="' + esc(safeUrl(i.u)) + '" target="_blank" rel="noopener noreferrer"><div><div class="ni-t">' +
       (i.fb ? icon('star') + ' ' : '') + esc(i.t) + '</div><div class="ni-m">' + esc(i.s || '') + ' · ' + ago(i.ts) + '</div></div><span class="ni-tab">' + esc(i.tab || '') + '</span></a>').join('');
     $('#news-sub').textContent = 'Las Vegas only · ' + items.length + ' stories from the last 7 days · Fontainebleau news pinned and highlighted';
+    BR.renderPulse();
+  };
+  // Above the news: Fontainebleau's own offers (the hotel's promotions) and what Nevada is searching right now.
+  BR.offerList = () => ((BR.D.news && BR.D.news.offers) || []).map(o => '<li><a href="' + esc(safeUrl(o.u)) +
+    '" target="_blank" rel="noopener noreferrer"><b>' + esc(o.n) + '</b>' + (o.h ? '<span> · ' + esc(o.h) + '</span>' : '') + '</a></li>').join('');
+  BR.trendChips = (max) => ((BR.D.news && BR.D.news.trends) || []).slice().sort((a, b) => (b.v || 0) - (a.v || 0)).slice(0, max || 14).map(t => {
+    const n = (t.news || [])[0];
+    return '<a class="trend' + (t.v ? ' v' : '') + '"' + (n ? ' href="' + esc(safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer" title="' +
+      esc(n.t + (n.s ? ' (' + n.s + ')' : '')) + '"' : '') + '>' + esc(t.t) + (t.n ? ' <small>' + esc(t.n) + '</small>' : '') + '</a>';
+  }).join('');
+  BR.renderPulse = function () {
+    const el = $('#news-pulse'); if (!el) return;
+    const offers = BR.offerList(), trends = BR.trendChips(14);
+    el.innerHTML = (offers ? '<div class="pulse-box"><div class="pulse-h">' + icon('star') + ' Fontainebleau offers now</div><ul class="offers">' + offers +
+      '</ul><p class="fine">From the hotel\'s own offers page: open one for the terms before quoting.</p></div>' : '') +
+      (trends ? '<div class="pulse-box"><div class="pulse-h">Trending in Nevada searches now</div><div class="trends">' + trends +
+      '</div><p class="fine">Google\'s top searches in Nevada: what guests may bring up. Gold ones are about Las Vegas. Tap one for its top story.</p></div>' : '');
   };
   // The on-sale board never empties after a refresh: the next 7 days' on-sales, the last 7 days' (biggest first),
   // the shows newly listed this week ranked by expected demand, and this week's announcements in the news.

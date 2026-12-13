@@ -753,8 +753,9 @@ def merge(all_events):
 
 
 # ───────────────────────── 4. Las Vegas-only news desk ─────────────────────────
-NEWS_TABS = ["Fontainebleau", "Sports", "Shows & Residencies", "Concerts & Tickets", "Dining & Chefs", "Nightlife",
-             "Holiday & Events", "Openings & Closings", "Resorts & Casinos", "City & Travel", "More Vegas"]
+NEWS_TABS = ["Fontainebleau", "Trending Online", "Deals & Promos", "Pop-ups & Limited", "Openings & Closings",
+             "Shows & Residencies", "Concerts & Tickets", "Nightlife", "Dining & Chefs", "Holiday & Events", "Sports",
+             "Resorts & Casinos", "City & Travel", "More Vegas"]
 
 
 def gn(q, days=4):
@@ -815,6 +816,16 @@ NEWS_QUERIES = [
     ("Electronic Vegas", 'site:electronic.vegas', True),
     ("Las Vegas Locally", 'site:lasvegaslocally.com', True),
     ("Fremont Street", '"Fremont Street Experience" OR "Downtown Las Vegas" (concert OR event OR opens OR festival)', False),
+    # 13 Dec 2026: what guests ask about before the papers catch up - deals and hotel offers, pop-ups, club nights,
+    # what is going viral, conventions in town and road closures
+    ("Deals", '"Las Vegas" (deals OR "happy hour" OR discount OR "special offer" OR "locals discount" OR "free admission" OR "dining special")', False),
+    ("Hotel offers", '"Las Vegas" (resort OR hotel OR casino) (package OR promotion OR "room rate" OR staycation OR "resort credit" OR "special offer")', False),
+    ("Pop-ups", '"Las Vegas" ("pop-up" OR "pop up" OR "limited-time" OR "limited time" OR "one night only" OR takeover OR "holiday market")', False),
+    ("Club nights", '"Las Vegas" (LIV OR XS OR Omnia OR Hakkasan OR Marquee OR Zouk OR "Drai\'s" OR "Encore Beach Club" OR "Wet Republic" OR "On The Record" OR Tao) (DJ OR lineup OR residency OR "New Year\'s Eve" OR party)', False),
+    ("Viral", '"Las Vegas" (viral OR TikTok OR Instagram OR influencer OR Reddit OR "social media" OR trending)', False),
+    ("Conventions", '"Las Vegas" (convention OR conference OR expo OR "trade show") (attendees OR "this week" OR "kicks off" OR returns)', False),
+    ("Road closures", '"Las Vegas" ("road closure" OR "road closures" OR "traffic alert" OR "lane closures" OR "Strip closure" OR detour)', False),
+    ("Fontainebleau offers", 'Fontainebleau "Las Vegas" (offer OR package OR promotion OR "happy hour" OR menu OR "New Year\'s Eve")', False),
 ]
 
 # Local newsrooms' own feeds: every story, not only what Google News picks (label, RSS address, local outlet?)
@@ -835,6 +846,7 @@ NEWS_FEEDS = [
     ("The Nevada Independent", "https://thenevadaindependent.com/feed", False),
     ("Nevada Current", "https://nevadacurrent.com/feed/", False),
     ("Review-Journal", "https://www.reviewjournal.com/feed/", True),
+    ("Eater Vegas", "https://vegas.eater.com/rss/index.xml", True),     # Atom: openings and the best-of lists
 ]
 SPANISH = set("un una en el los del para con que por inaugura celebra anuncia nuevo nueva est\u00e1 m\u00e1s a\u00f1o".split())
 
@@ -866,7 +878,8 @@ TOPIC_RX = re.compile(
     r"airport|flights?|touris|visitors|shopping|\bspa\b|golf|helicopter|wedding|chapel|\bnba\b|\bmlb\b|athletics|"
     r"jackpot|fontainebleau|\bwynn\b|caesars|\bmgm\b|venetian|bellagio|cosmopolitan|resorts world|\bcirca\b|"
     r"sahara|\bstrat\b|\blinq\b|luxor|mandalay|area ?15|traffic|road closures?|closures|detours?|monorail|"
-    r"rideshare|parking|resort fees?", re.I)
+    r"rideshare|parking|resort fees?|deals?|promo|happy hours?|discount|pop[- ]?ups?|limited[- ]time|takeover|viral|"
+    r"tiktok|instagram|reddit|influencer|social media|trending|expo|conference", re.I)
 OFFTOPIC_RX = re.compile(
     r"\b(shooting|stabb\w*|murder\w*|homicide|killed|killing|kills|gunfire|gunman|obituary|arrest\w*|charged|"
     r"sentenced|police|cops|crash|collision|fatal\w*|suspect|court|judge|trial|lawsuit|sued|election|ballot|"
@@ -884,6 +897,14 @@ def _spam(t):
     return "**" in t or any(0x1D400 <= ord(c) <= 0x1D7FF or 0xFF01 <= ord(c) <= 0xFF5E for c in t)
 TAB_RULES = [(t, re.compile(rx, re.I)) for t, rx in [
     ("Fontainebleau", r"fontainebleau|bleau ?live|\bliv (?:las vegas|beach|nightclub)\b|oasis ice rink"),
+    ("Trending Online", r"\bviral\b|tiktok|instagram|influencer|reddit|social media|\btrending\b|backlash|outrage|"
+                        r"\bmemes?\b|youtuber|content creator|fans (?:react|slam|blast)|internet (?:reacts|is)"),
+    ("Deals & Promos", r"\bdeals\b|\bpromo(?:tions?)?\b|happy hours?|discount|\bbogo\b|special offers?|\bpackages?\b|"
+                       r"savings?|half[- ]off|\d+% off|\bfree (?:show|drinks?|parking|admission|entry|things|events?|"
+                       r"tickets?|concerts?|fun)|cheap|bargain|staycation|locals? (?:deals?|rates?|discounts?)|"
+                       r"\bcomp(?:s|ed)?\b|price (?:drop|cut)|under \$\d+|for \$\d+|resort credit"),
+    ("Pop-ups & Limited", r"pop[- ]?ups?\b|limited[- ]time|one[- ]night[- ]only|one weekend only|limited run|"
+                          r"for a limited|holiday market|christmas market|night market"),
     ("Sports", r"raiders|golden knights|\bvgk\b|\baces\b|\bufc\b|boxing|\bnfr\b|rodeo|grand prix|\bf1\b|\bnfl\b|"
                r"\bnhl\b|\bnba\b|\bwnba\b|\bmlb\b|athletics|las vegas bowl|super bowl|march madness|playoff|"
                r"\bgame\b|\bmatch\b|\bfight\b|championship"),
@@ -904,6 +925,43 @@ TAB_RULES = [(t, re.compile(rx, re.I)) for t, rx in [
 ]]
 NEWS_STOP = set(("the a an and or of to in for on at with from by is are was be as it its this that new las vegas "
                  "vegas says will after over more than into about".split()))
+
+
+# Copy-paste and machine-written outlets that only repeat other papers' stories (seen in news.json, 13 Dec 2026)
+NEWS_SKIP_SRC = re.compile(r"wisevoter|hoodline|deeparrival|rus tourism|travelhost|newsbreak|bvm sports|a to z sports|"
+                           r"knowledia|newsbytes|headtopics|biztoc", re.I)
+_WD = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+_MON = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
+_WDATE_RX = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday),? (jan|feb|mar|apr|may|jun|jul|aug|"
+                       r"sep|oct|nov|dec)[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?\b", re.I)
+_YDATE_RX = re.compile(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? (20\d\d)\b",
+                       re.I)
+
+
+def _stale(t):
+    """A story about a day already gone: 'Sunday, April 20' is a Sunday only in 2025 (Google News re-dates old
+    pages), or an explicit date in an earlier year with no word of this year or the next."""
+    today = datetime.fromtimestamp(NOW, timezone.utc).date()
+    for wd, mon, day in _WDATE_RX.findall(t):
+        good = False
+        for yy in (today.year - 1, today.year, today.year + 1):
+            try:
+                d0 = datetime(yy, _MON[mon.lower()[:3]], int(day)).date()
+            except ValueError:
+                continue
+            if d0.weekday() == _WD.index(wd.lower()) and -10 <= (d0 - today).days <= 400:
+                good = True
+        if not good:
+            return True
+    m = _YDATE_RX.search(t)
+    if m and int(m.group(1)) < today.year and not re.search(r"\b(?:%d|%d)\b" % (today.year, today.year + 1), t):
+        return True
+    return False
+
+
+def _names(t):
+    """Two-word proper names in a title (Sophie Cunningham), for the one viral story told by six outlets."""
+    return set(re.findall(r"\b([A-Z][a-z]+ [A-Z][a-z]+)\b", t)) - {"Las Vegas", "Golden Knights", "New Year", "Sin City"}
 
 
 def _sig(title):
@@ -932,6 +990,9 @@ def vegas_news(prior_items):
         t = pp.strip_source(htmllib.unescape(title or "")).strip()
         if len(t) < 24:
             continue
+        if _stale(t) or NEWS_SKIP_SRC.search(src or ""):
+            why["stale or copy site"] = why.get("stale or copy site", 0) + 1
+            continue
         fb = bool(TAB_RULES[0][1].search(t))
         if not fb:
             if pp.why_promo(t, src or ""):
@@ -946,16 +1007,18 @@ def vegas_news(prior_items):
             if not TOPIC_RX.search(t) and not VENUE_RX.search(t):
                 why["not a concierge topic"] = why.get("not a concierge topic", 0) + 1
                 continue
+        tab = next((name for name, rx in TAB_RULES if rx.search(t)), "More Vegas")
         s = _sig(t)
+        nm = _names(t) if tab == "Trending Online" else set()
         dup = False
         for i, s2 in enumerate(sigs):
-            if s and s2 and len(s & s2) / max(1, len(s | s2)) >= 0.5:
+            if s and s2 and len(s & s2) / max(1, len(s | s2)) >= 0.5 or (
+                    nm and kept[i]["tab"] == tab and nm & _names(kept[i]["t"])):
                 kept[i]["n"] = kept[i].get("n", 1) + 1
                 dup = True
                 break
         if dup:
             continue
-        tab = next((name for name, rx in TAB_RULES if rx.search(t)), "More Vegas")
         item = {"t": t, "u": link, "s": src, "ts": int(ts), "tab": tab}
         if fb:
             item["fb"] = 1
@@ -963,10 +1026,79 @@ def vegas_news(prior_items):
             item["local"] = True
         kept.append(item)
         sigs.append(s)
+    # every Raiders and Aces player story would fill half the desk: the newest 40 sports stories stay
+    sport = sorted((k for k in kept if k["tab"] == "Sports"), key=lambda k: -k["ts"])[40:]
+    if sport:
+        gone = set(id(k) for k in sport)
+        kept = [k for k in kept if id(k) not in gone]
     kept.sort(key=lambda x: (-x.get("fb", 0) if x["ts"] > NOW - 3 * 86400 else 0, -x["ts"]))
     STATS["news kept"] = len(kept)
     STATS["news filtered"] = why
     return kept[:320]
+
+
+def nv_trends():
+    """Google's daily search trends for Nevada - what people here are looking up now: the term, about how many
+    searches, and its top two stories. A term about Las Vegas (a venue, a team, the Strip) is marked v=1."""
+    req = urllib.request.Request("https://trends.google.com/trending/rss?geo=US-NV",
+                                 headers={"User-Agent": "Mozilla/5.0 (compatible; BleauRadarBot/1.0)"})
+    raw = urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "replace")
+    out = []
+    for it in re.findall(r"<item>(.*?)</item>", raw, re.S):
+        def tag(name, s=it):
+            m = re.search(r"<%s>(.*?)</%s>" % (name, name), s, re.S)
+            return htmllib.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", m.group(1))).strip() if m else ""
+        term = tag("title")
+        if not term:
+            continue
+        ts = 0
+        try:
+            ts = int(datetime.strptime(tag("pubDate"), "%a, %d %b %Y %H:%M:%S %z").timestamp())
+        except ValueError:
+            pass
+        news = []
+        for ni in re.findall(r"<ht:news_item>(.*?)</ht:news_item>", it, re.S):
+            nt, nu, ns = tag("ht:news_item_title", ni), tag("ht:news_item_url", ni), tag("ht:news_item_source", ni)
+            if nt and nu.startswith("http"):
+                news.append({"t": nt, "u": nu, "s": ns})
+        row = {"t": term, "n": tag("ht:approx_traffic"), "ts": ts, "news": news[:2]}
+        if VEGAS_STRICT.search(term + " " + " ".join(x["t"] for x in news)):
+            row["v"] = 1
+        out.append(row)
+    STATS["trends"] = len(out)
+    return out[:20]
+
+
+FB_SITE = "https://www.fontainebleaulasvegas.com"
+
+
+def fb_offers():
+    """Fontainebleau Las Vegas's own special offers and packages (the hotel's promotions) from its offers pages:
+    name, headline and the official page. Only offer and package pages are kept, not dining or show cards."""
+    out, seen = [], set()
+    for path in ("/special-offers/", "/offers/"):
+        try:
+            req = urllib.request.Request(FB_SITE + path, headers={
+                "User-Agent": "Mozilla/5.0 (compatible; BleauRadarBot/1.0; +https://theseanmitchell.github.io/BleauRadar/)"})
+            h = urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "replace")
+        except Exception as e:
+            log("[WARN] offers %s: %s" % (path, e))
+            continue
+        found = re.findall(r"<h2[^>]*>\s*<a href='(https://www\.fontainebleaulasvegas\.com/[^']+)'[^>]*"
+                           r"aria-label='([^']*)'>([^<]+)</a>", h)
+        m = re.search(r"class='more-special-offers'>(.*?)</ul>", h, re.S)
+        if m:
+            found += [(u, n, "") for u, n in re.findall(
+                r"href='(https://www\.fontainebleaulasvegas\.com/[^']+)'\s*>\s*([^<]+?)\s*</a>", m.group(1))]
+        for u, n, hd in found:
+            n, hd = htmllib.unescape(n).strip(), htmllib.unescape(hd).strip()
+            if u in seen or not re.search(r"/special-offers/.|/offers/.|package", u + " " + n, re.I):
+                continue
+            seen.add(u)
+            same = hd.replace("\u2013", "-").lower() == n.replace("\u2013", "-").lower()
+            out.append({"n": n or hd, "h": hd if hd and not same else "", "u": u})
+    STATS["fb offers"] = len(out)
+    return out[:16]
 
 
 BUZZ_RX = re.compile(r"sold[- ]out|sells? out|selling fast|added? (?:a )?(?:second|third|fourth|new|more|another) "
@@ -1122,6 +1254,8 @@ def main():
     allsale.sort(key=lambda a: a["onsale_ts"])
 
     news = safe("news", lambda: vegas_news((prior_news or {}).get("items") or []), [])
+    trends = safe("trends", nv_trends, [])
+    offers = safe("offers", fb_offers, [])
     STATS["buzz marks"] = buzz_marks(events, news or (prior_news or {}).get("items") or [])
 
     if len(events) >= 60:
@@ -1143,7 +1277,9 @@ def main():
     else:
         log("[KEEP] only %d events parsed - events.json left unchanged" % len(events))
     if news:
-        write_json("news.json", {"updated": int(time.time()), "tabs": NEWS_TABS, "items": news}, lines_key="items")
+        write_json("news.json", {"updated": int(time.time()), "tabs": NEWS_TABS,
+                                 "trends": trends or (prior_news or {}).get("trends") or [],
+                                 "offers": offers or (prior_news or {}).get("offers") or [], "items": news}, lines_key="items")
         log("[OK] news.json: %d stories" % len(news))
     else:
         log("[KEEP] no news passed - news.json left unchanged")

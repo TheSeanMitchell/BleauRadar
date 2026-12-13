@@ -725,6 +725,21 @@ def _fetch_rss(name, url):
             if not ts:
                 ts = int(time.time()) - 3600
             out.append((ts, title, link, src, domain, name))
+        A = "{http://www.w3.org/2005/Atom}"
+        for ent in root.iter(A + "entry"):            # Atom feeds (Eater Vegas)
+            title = htmllib.unescape((ent.findtext(A + "title") or "").strip())
+            link = next((l.get("href") for l in ent.findall(A + "link")
+                         if l.get("href") and l.get("rel", "alternate") == "alternate"), "")
+            if not title or not link:
+                continue
+            ts = 0
+            for tag in ("published", "updated"):
+                try:
+                    ts = int(datetime.fromisoformat((ent.findtext(A + tag) or "").strip().replace("Z", "+00:00")).timestamp())
+                    break
+                except ValueError:
+                    pass
+            out.append((ts or int(time.time()) - 3600, title, link, name, "", name))
         return out
     except Exception as e:
         print(f"  [WARN] {name}: {e}")
