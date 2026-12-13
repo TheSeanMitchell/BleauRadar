@@ -171,7 +171,7 @@
       const vi = BR.vcInfo(o) || {};
       idx.push({ type: 'Shows & events', ref: 'k:' + k, k, t: o.t, fb: !!o.fb, top: !!o.top, score: best.score, g: best.g, cat: o.cat,
         sub: BR.venueTxt(o) + ' · next ' + BR.fmtDay(o.d) + (occs.length > 1 ? ' · ' + occs.length + ' dates' : ''),
-        hs: WORDS([o.t, BR.catLabel(o.cat), SHOWY.has(o.cat) ? 'show' : '', o.ecat, (o.tags || []).join(' '), o.free ? 'free' : ''].join(' ')),
+        hs: WORDS([o.t, (o.aka || []).join(' '), BR.catLabel(o.cat), SHOWY.has(o.cat) ? 'show' : '', o.ecat, (o.tags || []).join(' '), o.free ? 'free' : ''].join(' ')),
         hay: WORDS([o.t, o.v, o.h, o.prop, o.area, BR.catLabel(o.cat), SHOWY.has(o.cat) ? 'show' : '', o.ecat, (o.tags || []).join(' '), (o.feat || []).join(' '),
           o.desc, vi.d, o.note, o.free ? 'free' : '', /18\+|21\+/.test(o.age || '') ? 'adults only' : '', walk(o.prop)].join(' ')) });
     });

@@ -499,7 +499,27 @@ window.BR = window.BR || {};
     }
     const drop = new Set();
     cRuns.forEach(r => { if (r.covered) r.made.forEach(o => { if (!o.real) drop.add(o.id); }); });
+    // one event under two names from two sources ("Ella Langley: The Dandelion Tour" and "Ella Langley, Flatland Cavalry & Kassi Ashton";
+    // three names for the Las Vegas Bowl): the same room, date and start time plus a shared name word is one listing
+    const GENERIC = new Set(('tribute band party holiday christmas xmas brunch dinner comedy comedian magic music special edition event events ' +
+      'celebration festival weekend friday saturday sunday monday tuesday wednesday thursday year years day night').split(' '));
+    const slots = new Map(), reKey = new Map(), VS = /\bvs\.?\s/i;
+    occ.forEach(o => {
+      if (!o.tm || !o.v || drop.has(o.id) || o.d < from) return;      // desk entries (pushed first) absorb; only live listings are dropped
+      const sk = o.d + '|' + o.tm.split(/\s*&\s*/)[0] + '|' + fold(o.v).replace(/[^a-z0-9]+/g, ' ').trim();
+      const tk = toks(o.t).filter(w => w.length >= 4 && !/^\d+$/.test(w) && !GENERIC.has(w));
+      const list = slots.get(sk) || [], p = o.k[0] === 's' && list.find(x => x.tk.some(w => tk.includes(w)));
+      if (!p) { list.push({ o, tk }); slots.set(sk, list); return; }
+      absorb(p.o, { u: o.u, tmu: o.tmu, desc: o.desc, vc: o.vc, fs: o.fs, buzz: o.buzz, new: o.isNew, major: o.major, fb: o.fb, tm: o.tm, src: o.src, also: o.srcs }, [], []);
+      p.o.aka = uniq((p.o.aka || []).concat(o.t));
+      if (VS.test(o.t) && !VS.test(p.o.t)) { p.o.aka.push(p.o.t); p.o.t = o.t; }      // the listing that names the teams wins
+      p.o.aka = p.o.aka.filter(x => x !== p.o.t);
+      p.tk = uniq(p.tk.concat(tk));
+      drop.add(o.id);
+      if (o.k !== p.o.k) reKey.set(o.k, p.o.k);
+    });
     const all = occ.filter(o => !drop.has(o.id) && o.d >= from);
+    if (reKey.size) all.forEach(o => { if (reKey.has(o.k)) o.k = reKey.get(o.k); });
     // a listing for a desk-noted show on a night the desk did not list still belongs on the same card
     const cKeys = new Set(all.filter(o => o.k[0] === 'c').map(o => o.k.slice(2)));
     all.forEach(o => { if (o.k[0] === 's' && cKeys.has(o.k.slice(2))) o.k = 'c:' + o.k.slice(2); });

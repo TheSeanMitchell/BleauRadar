@@ -680,6 +680,7 @@
       (PERF.has(ref.cat) ? ext(BR.ytHref(ref.t, ref.cat === 'sports' ? 'highlights' : ''), icon('play') + 'YouTube', 'btn ghost') : '') +
       ext(BR.mapHref(ref.v || ref.t, evWhere(ref)), icon('pin') + 'Map', 'btn ghost') + '</div>' +
       '<div class="m-sec"><h5>Where</h5><p>' + esc(where) + '</p></div>' +
+      (ref.aka && ref.aka.length ? '<p class="fine">Also listed as ' + esc(ref.aka.join(' · ')) + '</p>' : '') +
       '<p class="fine">Source: ' + esc((ref.srcs || [ref.src || 'Desk show guide']).filter(Boolean).join(' · ')) + '</p></div></div>');
   };
   BR.openAttr = function (id) {
