@@ -60,7 +60,7 @@
     if (!$('#modal').hidden) BR.closeModal();
     const T = tonightSet(), row = x => BR.evRow(x.o).replace('<div class="r-time">', '<div class="r-time"><span class="soon">' + esc(rel(x.nx - T.now)) + '</span>');
     const late = ((BR.D.dining && BR.D.dining.items) || []).filter(r => (r.meal || []).some(m => m === 'late' || m === '24h'))
-      .sort((a, b) => (b.fb - a.fb) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));
+      .sort((a, b) => (!!b.fb - !!a.fb) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));
     BR.lastFind = { label: 'Tonight · ' + BR.fmtDay(T.d), tonight: T, late };
     const sec = (id, title, n, body) => n ? '<div class="rs-sec" id="rs-' + id + '"><div class="rs-sh"><h3>' + title + '</h3><span class="count">' + n + '</span></div>' + body + '</div>' : '';
     const jump = [['soon', 'Next 3 hours', T.soon.length], ['later', 'Later tonight', T.later.length], ['allday', 'All day', T.open.length], ['late', 'Late-night food', late.length]]
@@ -81,16 +81,29 @@
   BR.openNowSheet = function () {
     if (!$('#modal').hidden) BR.closeModal();
     const all = ((BR.D.dining && BR.D.dining.items) || []).filter(r => BR.openNow(r.hrs) === true)
-      .sort((a, b) => (b.fb - a.fb) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));
+      .sort((a, b) => (!!b.fb - !!a.fb) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));
     const fb = all.filter(r => r.fb), rest = all.filter(r => !r.fb), p = BR.lvParts();
     const hm = ((p.hh + 11) % 12 + 1) + ':' + String(p.mi).padStart(2, '0') + (p.hh < 12 ? ' AM' : ' PM');
-    BR.lastFind = { label: 'Open now · ' + hm, order: ['D'], now: [], later: [], attr: [], din: all };
+    // most places list meal periods ("Dinner", "Lunch & dinner"), not exact hours: those usually serving at this hour come next, marked to confirm
+    // (never clubs, seasonal places or select nights, which keep their own calendars)
+    const wd = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(), t = p.hh * 60 + p.mi;
+    const MEAL = { breakfast: t >= 420 && t < 660, brunch: (wd === 0 || wd === 6) && t >= 570 && t < 900, lunch: t >= 690 && t < 900,
+      dinner: t >= 1020 && t < 1320, late: t >= 1320 || t < 120, '24h': true };
+    const UNSURE = /opening|seasonal|select nights|confirm nights|club calendar|check the schedule|closed/i;
+    const likely = ((BR.D.dining && BR.D.dining.items) || []).filter(r => BR.openNow(r.hrs) == null && !UNSURE.test(r.hrs || '') &&
+      !/club$/.test(String(r.k || r.kind || r.type || '')) &&
+      ((r.meal || []).some(m => MEAL[m]) || ((r.meal || []).includes('lunch') && (r.meal || []).includes('dinner') && t >= 690 && t < 1320)))
+      .sort((a, b) => (!!b.fb - !!a.fb) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));
+    const nfb = fb.length + likely.filter(r => r.fb).length;
+    BR.lastFind = { label: 'Open now · ' + hm + (likely.length ? ' (places listed by meal period: confirm hours)' : ''), order: ['D'], now: [], later: [], attr: [], din: all.concat(likely) };
     const sec = (id, title, n) => n ? '<div class="rs-sec"><div class="rs-sh"><h3>' + title + '</h3><span class="count">' + n + '</span></div><div class="grid" id="rs-g-' + id + '"></div></div>' : '';
-    $('#results-body').innerHTML = BR.rsHead('Open now in Las Vegas', 'Open at ' + esc(hm), all.length + ' places open by their listed hours · ' + fb.length +
-      ' at Fontainebleau · confirm before sending a guest') + (all.length ? '' : BR.empty('Nothing shows open hours at this minute.')) +
-      sec('ofb', 'At Fontainebleau', fb.length) + sec('oall', 'Around Las Vegas', rest.length);
+    $('#results-body').innerHTML = BR.rsHead('Open now in Las Vegas', 'Open at ' + esc(hm), all.length + ' open by their listed hours · ' + likely.length + ' usually serving at this hour · ' + nfb +
+      ' at Fontainebleau · confirm before sending a guest') + (all.length + likely.length ? '' : BR.empty('Nothing shows open at this minute.')) +
+      sec('ofb', 'At Fontainebleau', fb.length) + sec('oall', 'Around Las Vegas', rest.length) +
+      sec('olike', 'Usually serving at this hour · confirm hours', likely.length);
     if (fb.length) BR.lazyGrid($('#rs-g-ofb'), fb, BR.dinCard);
     if (rest.length) BR.lazyGrid($('#rs-g-oall'), rest, BR.dinCard);
+    if (likely.length) BR.lazyGrid($('#rs-g-olike'), likely, BR.dinCard);
     BR.openSheet();
   };
 
