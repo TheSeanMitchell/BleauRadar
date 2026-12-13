@@ -922,7 +922,8 @@ TAB_RULES = [(t, re.compile(rx, re.I)) for t, rx in [
     # weather, traffic and the airport tell the desk how guests get around today: ahead of openings, holidays and sports
     ("City & Travel", r"lane closures?|road closures?|street closures?|traffic|detours?|freeway|\bi-15\b|\bairport\b|\breid\b|"
                       r"\bflights?\b|\bweather\b|forecast|\bwinds?\b|gusty|\bchilly\b|cold (?:weather|front|snap)|\bfreez|\brain\b|"
-                      r"\bstorms?\b|\btemps\b|temperatures?|heat (?:wave|warning)"),
+                      r"\bstorms?\b|\btemps\b|temperatures?|heat (?:wave|warning)|\bski\b|chairlift|lee canyon|mount charleston|mt\.? charleston|"
+                      r"hoover dam|valley of fire"),
     ("Pop-ups & Limited", r"pop[- ]?ups?\b|limited[- ]time|one[- ]night[- ]only|one weekend only|limited run|"
                           r"for a limited|holiday market|christmas market|night market"),
     ("Sports", r"raiders|golden knights|\bvgk\b|\baces\b|\bufc\b|boxing|\bnfr\b|rodeo|grand prix|\bf1\b|\bnfl\b|"
@@ -930,7 +931,7 @@ TAB_RULES = [(t, re.compile(rx, re.I)) for t, rx in [
                r"\bgame\b|\bmatch\b|\bfight\b|championship"),
     ("Shows & Residencies", r"residenc|cirque|magic|magician|comedian|comedy|musical|\bshows?\b|theat|burlesque|"
                             r"tribute|headlin|sphere|spectacular"),
-    ("Concerts & Tickets", r"concert|\btour\b|tickets?|on sale|presale|lineup|album|perform"),
+    ("Concerts & Tickets", r"concert|(?<!take a )(?<!a guided )(?<!walking )\btour\b(?! (?:of|the|through|inside))|tickets?|on sale|presale|lineup|album|perform"),
     ("Nightlife", r"nightclub|dayclub|\bclub\b|\bdjs?\b|pool party|nightlife|lounge|\bedc\b|after ?party"),
     ("Dining & Chefs", r"restaurant|chef|dining|steakhouse|menu|brunch|buffet|sushi|pizza|bakery|cocktail|\bbars?\b|"
                        r"eatery|food hall|michelin|tasting|omakase|burger|\bcafe\b|coffee|dessert|\beat\b"),
