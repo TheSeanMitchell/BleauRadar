@@ -143,7 +143,26 @@
     '<button type="button" class="btn ghost" data-act="share" data-how="copy" data-ref="' + esc(ref) + '">' + icon('copy') + 'Copy</button>' +
     (TOUCH ? '<button type="button" class="btn ghost" data-act="share" data-how="text" data-ref="' + esc(ref) + '">' + icon('phone') + 'Text</button>' : '') +
     '<button type="button" class="btn ghost" data-act="share" data-how="mail" data-ref="' + esc(ref) + '">' + icon('mail') + 'Email</button></div>' +
-    '<p class="fine">Name, time, place, the booking link and directions, signed from the desk.</p></div>';
+    '<p class="fine">Name, time, place, the booking link and directions, signed from the desk.</p>' +
+    '<p class="fine report-line"><button type="button" class="linkish" data-act="report" data-ref="' + esc(ref) + '">Report a problem with this listing</button></p></div>';
+  // a tester's report: what the listing is and where it came from, then room for what is wrong
+  BR.reportHref = function (ref) {
+    let name = 'the site', facts = [];
+    const t = ref ? ref[0] : '', id = ref ? ref.slice(2) : '';
+    if (t === 'k' || t === 'o') {
+      const o = t === 'o' ? BR.byId.get(id) : (BR.byKey.get(id) || [])[0];
+      if (o) { name = o.t; facts = ['Listing: ' + o.t, 'Where: ' + BR.venueTxt(o), 'Category: ' + BR.catLabel(o.cat), o.d ? 'Date shown: ' + BR.fmtDay(o.d) + (o.tm ? ' · ' + o.tm : '') : '', 'Source: ' + (o.srcs || [o.src]).filter(Boolean).join(', ')]; }
+    } else if (t === 'a' || t === 'r') {
+      const x = t === 'a' ? BR.attrById.get(id) : BR.dinById.get(id);
+      if (x) { name = x.n; facts = [(t === 'a' ? 'Activity: ' : 'Restaurant or bar: ') + x.n, 'Where: ' + placeWhere(x), x.hrs ? 'Hours shown: ' + x.hrs : '', x.ver ? 'Hours verified ' + x.ver : 'Hours not verified'] ; }
+    }
+    const body = ['What is wrong (and what it should say, if you know):', '', '', '', '\u2014', facts.filter(Boolean).join('\n'), 'Reference: ' + (ref || 'whole site'),
+      'Guest dates on screen: ' + BR.fmtShort(BR.F.from) + ' \u2013 ' + BR.fmtShort(BR.F.to), 'Sent ' + new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }) + ' Las Vegas time',
+      'Screen: ' + innerWidth + '\u00d7' + innerHeight + ' · ' + (navigator.userAgent.match(/(Edg|Chrome|Firefox|Safari)\/[\d.]+/) || [''])[0]].filter(x => x !== null).join('\n');
+    const to = ((BR.settings && BR.settings.report) || '').trim();
+    return 'mailto:' + (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) ? encodeURIComponent(to).replace('%40', '@') : '') + '?subject=' + encodeURIComponent('BleauRadar problem: ' + name) + '&body=' + encodeURIComponent(body);
+  };
+  BR.report = ref => { location.href = BR.reportHref(ref); };
 
   /* ---------- the open list as something to hand over: copy it or print it ---------- */
   const KIND = { restaurant: 'Restaurant', bar: 'Bar', foodhall: 'Food hall', nightclub: 'Nightclub', dayclub: 'Dayclub', cafe: 'Café' };

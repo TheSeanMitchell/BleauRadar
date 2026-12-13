@@ -379,14 +379,43 @@
       '<label>Your name, to sign itineraries<input type="text" name="nm" value="' + esc(S.name || '') + '" autocomplete="off"></label>' +
       '<label>Default party size<input type="number" name="party" min="1" max="40" value="' + esc(S.party || 2) + '"></label>' +
       '<label>Default dinner time<input type="time" name="time" step="900" value="' + esc(S.time || '19:00') + '"></label>' +
+      '<label class="full">Problem reports go to<input type="email" name="report" value="' + esc(S.report || '') + '" placeholder="the email address that collects testers\u2019 reports" autocomplete="off">' +
+      '<small>Used by \u201cReport a problem\u201d in every window. Left empty, the email opens with no address filled in.</small></label>' +
       '<div class="full pick-acts"><button type="submit" class="btn gold">Save settings</button><button type="button" class="btn ghost" data-act="close">Cancel</button></div></form>', 'small');
     $('#set-form').addEventListener('submit', e => {
       e.preventDefault();
       const f = e.target.elements;
       S.bravo = f.namedItem('bravo').value.trim(); S.name = f.namedItem('nm').value.trim();
       S.party = Math.max(1, parseInt(f.namedItem('party').value, 10) || 2); S.time = f.namedItem('time').value || '19:00';
+      S.report = f.namedItem('report').value.trim();
       saveSettings(); BR.closeModal(); BR.refresh(); BR.renderOnsale(); BR.toast('Settings saved');
     });
+  }
+
+  /* ---------- how to use it: one short page for a new tester ---------- */
+  function openHelp() {
+    const li = a => '<li>' + a + '</li>';
+    BR.openModal('<div class="m-head"><div class="eyebrow">Help</div><h3>How to use BleauRadar</h3><div class="m-venue">The desk\u2019s one screen for shows, dining, activities and the guest\u2019s plan</div></div>' +
+      '<div class="m-sec help"><h5>Find it fast</h5><ul>' + [
+        'Type what the guest says in the search box: <b>steak</b>, <b>brunch</b>, <b>kids</b>, <b>rooftop</b>, <b>comedy tonight</b>, <b>magic tomorrow</b>, or a show or a name. Small typos are fine.',
+        'Press <kbd>/</kbd> to jump to the search box, <kbd>Enter</kbd> to see everything that matches, <kbd>Esc</kbd> to close a window.',
+        'An empty search box shows <b>Quick asks</b>: one tap for Tonight, steak, brunch, kids, free and the other questions the desk hears most.',
+        'Set the guest\u2019s <b>Arriving</b> and <b>Departing</b> dates and tap a <b>guest type</b>: every section then shows what fits that stay.',
+      ].map(li).join('') + '</ul></div>' +
+      '<div class="m-sec help"><h5>Help the guest</h5><ul>' + [
+        'Tap any card for the details: what it is, dates and times, where, the sell-out estimate and the booking buttons (BRAVO first, then Ticketmaster or Vegas.com).',
+        '<b>Send to the guest</b> in every window copies or emails the name, time, place, booking link and directions, signed from the desk (Text on a phone or tablet).',
+        '<b>+</b> adds a show, restaurant or activity to the guest\u2019s <b>Itinerary</b> (top right): print it, email it, save it as a picture or a calendar file. <b>New itinerary</b> keeps the old one under Recent.',
+        'Every results list has <b>Copy list</b> and <b>Print list</b>.',
+      ].map(li).join('') + '</ul></div>' +
+      '<div class="m-sec help"><h5>Read it right</h5><ul>' + [
+        'Gold cards are the desk\u2019s top picks; the ribbon marks Fontainebleau; dark red marks adults only.',
+        'Sell-out risk is an estimate from the listings, the calendar and the news, not live inventory: check availability before quoting.',
+        'Hours marked <b>Verified</b> were checked on the venue\u2019s own site; any other hours: confirm before quoting.',
+        'The listings refresh several times a day; a banner appears if they are more than 18 hours old.',
+      ].map(li).join('') + '</ul></div>' +
+      '<div class="m-sec help"><h5>Something wrong?</h5><p>Every window has <b>Report a problem</b> at the bottom: it opens an email with the listing\u2019s details filled in. Write what is wrong and send it.</p>' +
+      '<div class="share-row"><button type="button" class="btn ghost" data-act="report" data-ref="">' + BR.icon('mail') + 'Report a problem with the site</button></div></div>', 'small');
   }
 
   /* ---------- clicks, keys and controls ---------- */
@@ -440,6 +469,7 @@
       if (a === 'share') { e.preventDefault(); BR.share(act.dataset.how, act.dataset.ref); return; }
       if (a === 'add') { e.preventDefault(); addRef(act.dataset.ref); return; }
       if (a === 'bravo') { e.preventDefault(); bravoCopy(act.dataset.t); return; }
+      if (a === 'report') { e.preventDefault(); BR.report(act.dataset.ref || ''); return; }
       if (a === 'close') { BR.closeModal(); return; }
       if (a === 'show-adults') { BR.F.age = ''; BR.refresh(); return; }
       if (a === 'os-ics') { onsaleIcs(+act.dataset.i); return; }
@@ -515,6 +545,7 @@
       else BR.find(q.value);
     });
     $('#settings-open').addEventListener('click', openSettings);
+    $('#help-open').addEventListener('click', openHelp);
     $('#guide-print').addEventListener('click', () => {
       document.body.classList.add('printing-guide');
       const done = () => { document.body.classList.remove('printing-guide'); window.removeEventListener('afterprint', done); };
