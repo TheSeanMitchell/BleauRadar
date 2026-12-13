@@ -67,6 +67,22 @@ CV_MORE = [   # each checked 12 Dec 2026 to list its own room's events (pages th
 for _p in CV_MORE:
     if _p not in pp.LV_CV_PAGES:
         pp.LV_CV_PAGES.append(_p)
+# 13 Dec 2026: Concerts.Vegas moved to a new site and renamed these pages (the old addresses answer 404). Its pages now
+# hold about 20 dates and load the rest in the browser, so later dates come from the last good read (see the guard in main).
+CV_RENAMED = {"venue/t-mobile-arena-events/": "venue/t-mobile-arena/",
+              "venue/mgm-grand-garden-arena-events/": "venue/mgm-grand-garden-arena/",
+              "venue/las-vegas-festival-grounds-events/": "venue/las-vegas-festival-grounds/",
+              "venue/las-vegas-motor-speedway-events/": "venue/las-vegas-motor-speedway/",
+              "venue/colosseum-events/": "venue/the-colosseum-at-caesars-palace/",
+              "venue/penn-teller-theater-at-rio-las-vegas/": "venue/penn-and-teller-theater-at-rio-las-vegas/",
+              "venue/backstage-bar-billiards/": "venue/backstage-bar-and-billiards/",
+              "venue/spiegeltent-at-caesars-palace-events/": "venue/spiegeltent-at-caesars-palace/",
+              "venue/thomas-mack-center/": "venue/thomas-and-mack-center/",
+              "magic-shows/": "shows/magic/", "adult-shows/": "shows/adult/"}
+pp.LV_CV_PAGES[:] = list(dict.fromkeys(CV_RENAMED.get(_p, _p) for _p in pp.LV_CV_PAGES))
+for _o, _n in CV_RENAMED.items():
+    if _o in pp.LV_CV_SHORT:
+        pp.LV_CV_SHORT[_n] = pp.LV_CV_SHORT.pop(_o)
 # A listing is read to the horizon. Resort and category listings print no "Upcoming Events: N" line, so the engine
 # stopped after their first page (about one week: Dita Von Teese showed three dates). Pages 1-2 are read on every
 # run; later pages are re-read about twice a day and kept in data/cv_cache.json in between, to stay light on the site.
