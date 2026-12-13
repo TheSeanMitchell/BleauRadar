@@ -19,6 +19,9 @@
   };
   const cleanT = t => String(t || '').replace(/\s+[—–-]\s+select dates$/i, '');
   BR.cleanT = cleanT;
+  // a name to paste into BRAVO or a Ticketmaster search: no quote marks (Cirque du Soleil “O” → Cirque du Soleil O)
+  const plainT = t => cleanT(t).replace(/[“”"«»]/g, '').replace(/\s+/g, ' ').trim();
+  BR.plainT = plainT;
   // Ticketmaster sells the MGM and Caesars resorts' shows, the Venetian, Palms, Sphere, the arenas and BleauLive:
   // only those (or a listing that links to Ticketmaster itself) get a Ticketmaster button
   const TM_PROPS = new Set(['T-Mobile Arena', 'Allegiant Stadium', 'Sphere', 'Fontainebleau', 'MGM Grand', 'Park MGM & NoMad', 'Mandalay Bay', 'Luxor',
@@ -28,7 +31,7 @@
   const TM_RX = /ticketmaster\.|livenation\./i;
   const tmLink = o => (TM_RX.test(o.tmu || '') && o.tmu) || [o.u].concat((o.alt || []).map(a => a.u)).find(u => TM_RX.test(u || '')) || '';
   BR.tmOk = o => !o.free && (!!tmLink(o) || (TICKET_CATS.has(o.cat) && TM_PROPS.has(o.prop)));
-  BR.tmHref = o => safeUrl(tmLink(o)) || 'https://www.ticketmaster.com/search?q=' + encodeURIComponent(cleanT(o.t));
+  BR.tmHref = o => safeUrl(tmLink(o)) || 'https://www.ticketmaster.com/search?q=' + encodeURIComponent(plainT(o.t));
   // YouTube only where it shows the right thing: a checked video (data/youtube.json) for the desk's shows, the big residencies and the
   // activities; for other listings a search only when the title is a named performer or two teams; nothing for holiday events,
   // parties, festivals, tributes, clubs or generic titles, which bring back random results
@@ -80,10 +83,10 @@
   const ext = (href, label, cls, title) => href ? '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer"' +
     (title ? ' title="' + esc(title) + '"' : '') + '>' + label + '</a>' : '';
   function bravoBtn(t, ok) {
-    const h = BR.bravoHref(cleanT(t)), cls = 'btn bravo' + (ok ? ' ok' : '');
+    const h = BR.bravoHref(plainT(t)), cls = 'btn bravo' + (ok ? ' ok' : '');
     const title = ok ? 'Sold through BRAVO (concierge credit)' : 'Check BRAVO for this show';
     return h ? ext(h, 'BRAVO', cls, title)
-      : '<button type="button" class="' + cls + '" data-act="bravo" data-t="' + esc(cleanT(t)) + '" title="' + title + ' (copies the name)">BRAVO</button>';
+      : '<button type="button" class="' + cls + '" data-act="bravo" data-t="' + esc(plainT(t)) + '" title="' + title + ' (copies the name)">BRAVO</button>';
   }
   // the desk books a lot through Vegas.com: a show whose name matches Vegas.com's own show list opens that show's page
   // (with its description, rating, price and run time in the details); no match, no Vegas.com button

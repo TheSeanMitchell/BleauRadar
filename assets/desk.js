@@ -157,7 +157,7 @@
   const evItem = x => ({ t: x.o.t, w: BR.venueTxt(x.o), when: (x.o.times || []).join(' & ') || 'Time to confirm', d: '', u: ticketUrl(x.o) });
   const attrItem = a => ({ t: a.n, w: placeWhere(a), when: a.hrs || '', p: a.price || '', d: firstLine(a.d), u: a.u ? BR.safeUrl(a.u) : '' });
   const dinItem = r => ({ t: r.n, w: [KIND[r.kind] || '', (r.cuisine || []).join(', '), placeWhere(r)].filter(Boolean).join(' · '), when: r.hrs || '', p: r.price || '',
-    d: firstLine(r.d), u: r.menu ? BR.safeUrl(r.menu) : r.u ? BR.safeUrl(r.u) : '' });
+    d: firstLine(r.d), u: r.u ? BR.safeUrl(r.u) : r.menu ? BR.safeUrl(r.menu) : '' });      // the restaurant's own page (menu and booking), else its menu
   function listGroups() {
     const L = BR.lastFind; if (!L) return [];
     const g = L.tonight ? [['Starting in the next 3 hours', L.tonight.soon.map(evItem)], ['Later tonight', L.tonight.later.map(evItem)], ['Late-night food & drinks', L.late.map(dinItem)]]

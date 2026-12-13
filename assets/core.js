@@ -696,6 +696,8 @@ window.BR = window.BR || {};
       D[names[i]] = r.status === 'fulfilled' ? r.value : null;
       if (r.status !== 'fulfilled') { BR.loadErrors.push(names[i]); console.warn('BleauRadar: could not load', names[i], r.reason); }
     });
+    // a place the desk file marks closed stays in the file with its reason but never reaches the page
+    ['dining', 'attractions'].forEach(n => { if (D[n] && Array.isArray(D[n].items)) D[n].items = D[n].items.filter(x => !x.closed); });
     BR.D = D;
     return D;
   };
