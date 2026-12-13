@@ -1177,7 +1177,8 @@ def main():
     prior_news = load_json("news.json", {})
     seen = load_json("seen.json", {})
     cvc = load_json(CV_CACHE_FILE, {})
-    CV_STATE["deep"] = NOW - int(cvc.get("at") or 0) > CV_DEEP_EVERY
+    # a deep read the site turned away is tried again only after the same wait, the last good cache serving meanwhile
+    CV_STATE["deep"] = NOW - max(int(cvc.get("at") or 0), int(cvc.get("tried") or 0)) > CV_DEEP_EVERY
     if not CV_STATE["deep"]:
         CV_STATE["cut_old"] = set(cvc.get("cut") or [])
         for e in cvc.get("events") or []:
@@ -1202,6 +1203,9 @@ def main():
         rows = [dict({k: e[k] for k in keep if e.get(k)}, _p=p) for p, evs in sorted(CV_STATE["new"].items()) for e in evs]
         if len(rows) >= 200:              # a failed read keeps the last good cache (and tries again next run)
             write_json(CV_CACHE_FILE, {"at": NOW, "cut": sorted(CV_STATE["cut"]), "events": rows}, lines_key="events")
+        elif cvc.get("events"):           # turned away: the last good cache serves the next runs, a new try in 11 hours
+            cvc["tried"] = NOW
+            write_json(CV_CACHE_FILE, cvc, lines_key="events")
         STATS["Concerts.Vegas later-page events"] = len(rows)
     cur = safe("Party Portal curated", lambda: pp.lv_curated_events(NOW, vg), [])
     fests = safe("festivals", lambda: [f for f in pp.festivals_json(NOW) if f.get("region") == "vegas"], [])
@@ -1259,6 +1263,21 @@ def main():
     trends = safe("trends", nv_trends, [])
     offers = safe("offers", fb_offers, [])
     STATS["buzz marks"] = buzz_marks(events, news or (prior_news or {}).get("items") or [])
+
+    # One bad read must not cost the desk thousands of shows (13 Dec 2026: 8,187 listings fell to 2,718 when
+    # Concerts.Vegas turned the runner away part-way): when it answers with far fewer future listings than last time,
+    # the last good listings this run is missing stay until a good read replaces them.
+    if prior_ev and prior_ev.get("events"):
+        today_s = datetime.fromtimestamp(NOW - 8 * 3600, timezone.utc).strftime("%Y-%m-%d")
+        old = [e for e in prior_ev["events"] if e.get("src") == "Concerts.Vegas" and e.get("d", "") >= today_s]
+        n_new = sum(1 for e in events if e.get("src") == "Concerts.Vegas")
+        if len(old) >= 500 and n_new < 0.6 * len(old):
+            have = set((norm(e["t"])[:40], e["d"], e.get("tm", "")) for e in events)
+            add = [e for e in old if (norm(e["t"])[:40], e["d"], e.get("tm", "")) not in have]
+            events.extend(add)
+            events.sort(key=lambda e: (e.get("ts") or 0, e["t"]))
+            STATS["kept from the last good Concerts.Vegas read"] = len(add)
+            log("[KEEP] Concerts.Vegas answered %d of %d listings: %d kept from the last good read" % (n_new, len(old), len(add)))
 
     if len(events) >= 60:
         # show -> the last date its listing reached, when the site cut that listing short (see cv_listing) and no other

@@ -401,6 +401,47 @@
   // offers, the news to know and what Nevada is searching. Closed, it stays closed for the rest of the day.
   const BIG_RX = /allegiant stadium|t-mobile arena|thomas & mack|mgm grand garden|michelob ultra arena|orleans arena|las vegas ballpark|motor speedway|lee'?s family forum|\bsphere\b/i;
   const NEED_RX = /^(Fontainebleau|Openings & Closings|City & Travel|Pop-ups & Limited|Deals & Promos)$/;
+  // Open right now, from a place's hours as the desk wrote them ("Sun–Thu 5–10pm · Fri–Sat until 11pm", "Mon–Thu 11am–2am",
+  // "Open 24 hours")? true or false, or null when the text does not say (seasonal, "Evenings", seatings, opening soon).
+  const D3 = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const tmin = (x, ap) => {
+    x = (x || '').trim(); if (x === 'noon') return 720; if (x === 'midnight') return 1440; if (x === 'late') return 1560;
+    const m = x.match(/^(\d{1,2})(?::(\d\d))?\s*(am|pm)?$/); if (!m) return null;
+    const a = m[3] || ap; if (!a) return null;
+    return (+m[1] % 12 + (a === 'pm' ? 12 : 0)) * 60 + +(m[2] || 0);
+  };
+  BR.openNow = function (txt) {
+    const t = String(txt || '').toLowerCase().replace(/[\u2013\u2014]/g, '-');
+    if (!t || /closed for the season|^opening |temporarily closed|^pool season|check the schedule/.test(t)) return /closed/.test(t) ? false : null;
+    if (/^open 24 hours|^24 hours/.test(t)) return true;
+    const p = BR.lvParts(), nd = BR.dow(BR.today()), nm = p.hh * 60 + p.mi, spans = [];
+    let lastO = null;
+    for (const seg of t.split('·').map(x => x.trim())) {
+      const dm = seg.match(/^(daily|(sun|mon|tue|wed|thu|fri|sat)[a-z]*(?:\s*-\s*(sun|mon|tue|wed|thu|fri|sat)[a-z]*)?)\b/);
+      if (!dm) continue;
+      const days = [];
+      if (dm[1] === 'daily') days.push(0, 1, 2, 3, 4, 5, 6);
+      else { const a = D3.indexOf(dm[2]), b = dm[3] ? D3.indexOf(dm[3]) : a; for (let i = a; ; i = (i + 1) % 7) { days.push(i); if (i === b) break; } }
+      const rest = seg.slice(dm[0].length);
+      const tm = rest.match(/(\d{1,2}(?::\d\d)?\s*(?:am|pm)?|noon)\s*-\s*(\d{1,2}(?::\d\d)?\s*(?:am|pm)?|noon|midnight|late)/);
+      let o = null, c = null;
+      if (tm) {
+        const ap2 = (tm[2].match(/am|pm/) || [])[0];
+        c = tmin(tm[2], ap2);
+        o = tmin(tm[1], (tm[1].match(/am|pm/) || [])[0]);
+        if (o == null) { o = tmin(tm[1], ap2 || 'pm'); if (o != null && c != null && ap2 === 'pm' && o >= c) o -= 720; }
+      } else {
+        const u = rest.match(/until\s+(\d{1,2}(?::\d\d)?\s*(?:am|pm)|midnight)/);
+        if (u && lastO != null) { o = lastO; c = tmin(u[1]); }
+      }
+      if (o == null || c == null) continue;
+      if (c <= o) c += 1440;
+      lastO = o;
+      days.forEach(d => spans.push([d, o, c]));
+    }
+    if (!spans.length) return null;
+    return spans.some(([d, o, c]) => (d === nd && nm >= o && nm < c) || (d === (nd + 6) % 7 && c > 1440 && nm < c - 1440));
+  };
   const clock12 = hm => { const h = +hm.slice(0, 2), m = hm.slice(3, 5); return ((h + 11) % 12 + 1) + ':' + m + (h < 12 ? ' AM' : ' PM'); };
   BR.renderBrief = function () {
     const el = $('#brief'); if (!el || !BR.occ) return;
@@ -426,6 +467,8 @@
     const N = (BR.D.news && BR.D.news.items) || [];
     const need = N.filter(x => x.ts > now - 2 * 86400 && (x.fb || NEED_RX.test(x.tab || ''))).sort((a, b) => (b.fb || 0) - (a.fb || 0) || b.ts - a.ts).slice(0, 6);
     const tips = BR.deskTips(T, T), hol = BR.holiday(T), offers = BR.offerList(5), trends = BR.trendChips(10);
+    const KIND = { restaurant: 'Restaurant', cafe: 'Café', foodhall: 'Food hall', bar: 'Bar', nightclub: 'Nightclub', dayclub: 'Dayclub' };
+    const openFb = ((BR.D.dining && BR.D.dining.items) || []).filter(r => r.fb && BR.openNow(r.hrs) === true);
     const closed = localStorage.getItem('br-brief-closed') === T;
     el.innerHTML = '<details class="brief"' + (closed ? '' : ' open') + '><summary><span class="eyebrow">Today at the desk</span><b>' + esc(BR.fmtDay(T)) + '</b>' +
       (hol ? '<em>' + esc(hol) + '</em>' : '') + '<span class="bsum">' + esc(wxs) + fb.length + ' at Fontainebleau · ' + big.length + ' big crowd' + (big.length === 1 ? '' : 's') +
@@ -434,6 +477,10 @@
       (tips.length ? '<div class="btips">' + tips.map(t => '<p>' + t + '</p>').join('') + '</div>' : '') +
       '<div class="bgrid">' +
       box(icon('star') + ' Tonight at Fontainebleau', list(fb, 'Nothing listed at Fontainebleau today.'), 'fbx') +
+      box('Open now at Fontainebleau', openFb.length ? '<ul class="bl bo">' + openFb.map(r => '<li data-open="r:' + esc(r.id) + '" tabindex="0"><span class="bt">' +
+        esc(KIND[r.kind] || 'Place') + '</span><span><b>' + esc(r.n) + '</b><small>' + esc(String(r.hrs || '').split(' · ').slice(0, 2).join(' · ')) + '</small></span></li>').join('') +
+        '</ul><p class="fine">From each place\'s listed hours, as of ' + (lp => clock12(String(lp.hh).padStart(2, '0') + ':' + String(lp.mi).padStart(2, '0')))(BR.lvParts()) + ': confirm before sending a guest.</p>' :
+        '<p class="muted sm">Nothing on property shows open hours right now.</p>') +
       box('Big crowds in town · traffic', list(big, 'No stadium or arena events today.') + (big.length ? '<p class="fine">Expect heavy traffic and surge prices near these venues for about two hours before and after: book cars early.</p>' : '')) +
       box('Book first · high sell-out risk today', list(hot, 'Nothing with a high sell-out risk today.')) +
       box('Fontainebleau offers', offers ? '<ul class="offers">' + offers + '</ul>' : '<p class="muted sm">No offers loaded yet.</p>') +

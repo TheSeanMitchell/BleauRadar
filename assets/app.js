@@ -603,6 +603,7 @@
     document.body.classList.remove('booting');
     spy(); weather();
     setInterval(weather, 30 * 60 * 1000);
+    setInterval(() => BR.renderBrief(), 10 * 60 * 1000);      // open-now and tonight stay current through a shift
     setInterval(reload, 60 * 60 * 1000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
