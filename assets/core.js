@@ -671,7 +671,7 @@ window.BR = window.BR || {};
     return r.json();
   }
   BR.load = async function () {
-    const names = ['config', 'events', 'news', 'guide', 'curated', 'attractions', 'dining', 'health', 'vegascom'];
+    const names = ['config', 'events', 'news', 'guide', 'curated', 'attractions', 'dining', 'health', 'vegascom', 'youtube'];
     const res = await Promise.allSettled(names.map(n => getJSON(n + '.json')));
     const D = {}; BR.loadErrors = [];
     res.forEach((r, i) => {

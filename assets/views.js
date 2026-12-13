@@ -29,7 +29,52 @@
   const tmLink = o => (TM_RX.test(o.tmu || '') && o.tmu) || [o.u].concat((o.alt || []).map(a => a.u)).find(u => TM_RX.test(u || '')) || '';
   BR.tmOk = o => !o.free && (!!tmLink(o) || (TICKET_CATS.has(o.cat) && TM_PROPS.has(o.prop)));
   BR.tmHref = o => safeUrl(tmLink(o)) || 'https://www.ticketmaster.com/search?q=' + encodeURIComponent(cleanT(o.t));
-  BR.ytHref = (t, extra) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(cleanT(t) + ' ' + (extra || 'Las Vegas'));
+  // YouTube only where it shows the right thing: a checked video (data/youtube.json) for the desk's shows, the big residencies and the
+  // activities; for other listings a search only when the title is a named performer or two teams; nothing for holiday events,
+  // parties, festivals, tributes, clubs or generic titles, which bring back random results
+  const ytWatch = id => id ? 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) : '';
+  const ytSearch = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+  const YT_NAMED = new Set(['concert', 'headliner', 'comedy', 'magic']);
+  const YT_GENERIC = new RegExp('\\b(tribute|salute|party|parties|night|nights|nye|new year|christmas|xmas|holiday|holidays|santa|festival|fest|brunch|dinner|' +
+    'karaoke|open mic|showcase|series|celebration|experience|bingo|trivia|happy hour|edition|presents|lineup|all[- ]?stars|various|orchestra|' +
+    'symphony|philharmonic|choir|jam|session|sessions|dj set|takeover|comedy|comedians|comics|club|lounge|bar|hour|cabaret|revue|variety|' +
+    'spectacular|bowl|playoff|championship|tournament|classic|rodeo|expo|convention|market|fair|parade|countdown|fireworks|benefit|gala|' +
+    'fundraiser|music|songs|hits|greatest|legends|unplugged|acoustic|piano|vegas|las|show|shows|factory|improv|room|theater|theatre|stage|showroom)\\b', 'i');
+  const YT_EVENT = /\b(tribute|salute|party|parties|holiday|christmas|xmas|santa|festival|fest|brunch|karaoke|open mic|showcase|celebration|experience|nye|new year'?s?|countdown|fireworks|benefit|gala|fundraiser|songs of|music of|a night of|in concert|on ice|rave|presents|show|ultimate|elvis|immersive|musical|dancing with the stars)\b/i;
+  const YT_LOCAL = /\b(bar|billiards|tavern|pub|lounge|railhead|saloon|brewery|brewing|taproom)\b/i;      // local bands in bars: a search finds anyone
+  const TEAMS = { 'golden knights': 'Vegas Golden Knights', raiders: 'Las Vegas Raiders', aces: 'Las Vegas Aces', 'silver knights': 'Henderson Silver Knights',
+    aviators: 'Las Vegas Aviators', 'lights fc': 'Las Vegas Lights FC' };
+  const TEAM_RX = new RegExp('\\b(' + Object.keys(TEAMS).join('|') + ')\\b', 'i');
+  function ytPerformer(o) {
+    // "Steve Treviño: Good Life Tour" → Steve Treviño; "Eagles at Sphere" → Eagles; "Ella Langley, Flatland Cavalry" → Ella Langley;
+    // "The Love of Soul Tour: Fantasia, …" → Fantasia; "BGCC: Bob Zany" → Bob Zany; "Beyond Featuring Mark Bautista" → Mark Bautista
+    let t = cleanT(o.t).replace(/\s*\(.*?\)\s*/g, ' ').trim();
+    if (YT_EVENT.test(t) || (o.cat === 'concert' && YT_LOCAL.test(o.v || ''))) return '';
+    const f = t.match(/\bfeaturing\s+(.+?)(\s+at\s.*)?$/i); if (f) t = f[1];
+    const tr = t.match(/^[^:]*\btour\s*:\s*(.+)$/i) || t.match(/^[A-Z0-9]{2,5}\s*:\s*([A-Z][a-z'’.-]+(?:\s[A-Z][a-z'’.-]+){1,2})$/); if (tr) t = tr[1];
+    const n = t.replace(/\s*[:|–—]\s.*$|\s+-\s.*$|\s*,.*$/, '').replace(/\s+(at|@|live at|live in|with|w\/|feat\.?|ft\.?|plus)\s.*$/i, '')
+      .replace(/\s+(and|&) friends$/i, '').replace(/\s+(live|the tour|world tour|tour|\d{4})$/i, '').trim();
+    const w = n.split(/\s+/);
+    return n.length >= 3 && n.length <= 40 && w.length <= 5 && /[a-z]/i.test(n) && !/^\d/.test(n) &&
+      (w.length > 1 || n.length >= 4 || n === n.toUpperCase()) && !YT_GENERIC.test(n) ? n : '';
+  }
+  const ytWords = s => ' ' + BR.fold(s || '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  BR.ytFor = o => {
+    if (!o) return '';
+    const Y = (BR.D && BR.D.youtube) || {}, t = cleanT(o.t || '');
+    if (o.gid) return ytWatch((Y.shows || {})[o.gid]);                 // a desk-guide show: its checked video, or none
+    const ft = ytWords(t), nm = (Y.names || []).find(([n, p]) => ft.includes(ytWords(n)) && (!p || o.prop === p || ytWords(o.v).includes(ytWords(p))));
+    if (nm) return ytWatch(nm[2]);
+    if (o.cat === 'sports') {
+      if (/\bvs?\.?\s/i.test(t)) return ytSearch(t + ' highlights');
+      const tm = t.match(TEAM_RX);
+      return tm ? ytSearch(TEAMS[tm[1].toLowerCase()] + ' highlights') : '';
+    }
+    if (!YT_NAMED.has(o.cat)) return '';
+    const n = ytPerformer(o);
+    return n ? ytSearch(n + (o.cat === 'comedy' ? ' stand-up comedy' : o.cat === 'magic' ? ' magician' : /\bsphere\b/i.test(t + ' ' + (o.prop || '')) ? ' Sphere' : ' live concert')) : '';
+  };
+  BR.ytAttr = a => ytWatch((((BR.D && BR.D.youtube) || {}).attractions || {})[a && a.id]);
   BR.mapHref = (name, where) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([name, where, 'Las Vegas, NV'].filter(Boolean).join(', '));
   BR.lookHref = (t, where) => 'https://www.google.com/search?q=' + encodeURIComponent('"' + cleanT(t) + '" ' + (where || '') + ' Las Vegas');
   const ext = (href, label, cls, title) => href ? '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer"' +
@@ -76,8 +121,9 @@
     if (own) h += ext(own, !TICKET_CATS.has(o.cat) || o.free ? 'Details' : compact ? 'Site' : 'Official site', 'btn ghost', 'The listing’s own page');
     return h || ext(BR.lookHref(o.t, o.prop || o.v), 'Look it up', 'btn ghost', 'Search for this listing by its exact name and place');
   }
-  const iconLinks = (t, where, yt, cat, mapName) => (cat && !PERF.has(cat) ? '' : ext(BR.ytHref(t, yt), icon('play'), 'ic yt', 'Watch on YouTube')) +
-    ext(BR.mapHref(mapName || t, where), icon('pin'), 'ic', 'Open in Google Maps');
+  const ytTitle = u => /results\?/.test(u) ? 'Search YouTube for this performer' : 'Watch on YouTube';
+  const ytBtn = u => ext(u, icon('play') + 'YouTube', 'btn ghost', ytTitle(u));
+  const iconLinks = (yt, name, where) => ext(yt, icon('play'), 'ic yt', ytTitle(yt)) + ext(BR.mapHref(name, where), icon('pin'), 'ic', 'Open in Google Maps');
   // what a listing is, in one line, when its source says nothing ("Holiday Sweets" → a culinary event at Fontainebleau's Pastry Shop)
   const KIND_TXT = { concert: 'Concert', headliner: 'Headliner show', cirque: 'Cirque du Soleil show', production: 'Production show', comedy: 'Comedy show',
     magic: 'Magic show', tribute: 'Tribute show', sports: 'Sporting event', nightlife: 'Club night', dayclub: 'Pool party', holiday: 'Holiday event',
@@ -161,7 +207,7 @@
       '<h4 class="title">' + esc(o.t) + '</h4><div class="venue">' + esc(BR.venueTxt(o)) + '</div>' +
       (o.feat ? '<div class="feat">' + esc(o.feat.slice(0, 2).join(' · ')) + '</div>' : descLine(o)) +
       '<div class="badges">' + badges(o) + '</div>' +
-      '<div class="acts">' + tix(o, true) + iconLinks(o.t, evWhere(o), o.cat === 'sports' ? 'highlights' : '', o.cat, o.v) + addBtn('o:' + o.id, '', o.t) + '</div></article>';
+      '<div class="acts">' + tix(o, true) + iconLinks(BR.ytFor(o), o.v || o.t, evWhere(o)) + addBtn('o:' + o.id, '', o.t) + '</div></article>';
   };
   BR.showCard = function (g) {
     const o = g.best, first = g.occ[0], n = g.occ.length;
@@ -174,7 +220,7 @@
       '<h4 class="title">' + esc(o.t) + '</h4><div class="venue">' + esc(BR.venueTxt(o)) + '</div>' +
       (o.feat ? '<div class="feat">' + esc(o.feat.slice(0, 2).join(' · ')) + '</div>' : descLine(o)) +
       '<div class="badges">' + badges(o) + '</div>' + (n > 1 ? '<div class="dchips">' + chips + '</div>' : '') +
-      '<div class="acts">' + tix(o, true) + iconLinks(o.t, evWhere(o), o.cat === 'sports' ? 'highlights' : '', o.cat, o.v) +
+      '<div class="acts">' + tix(o, true) + iconLinks(BR.ytFor(o), o.v || o.t, evWhere(o)) +
       addBtn(n === 1 ? 'o:' + first.id : 'k:' + g.k, n === 1 ? 'Add to itinerary' : 'Pick a date to add', o.t) + '</div></article>';
   };
   BR.evRow = function (o) {
@@ -200,7 +246,7 @@
       '<div class="hrs' + (st.open ? '' : ' closed') + '">' + icon('clock') + '<span>' + esc(st.open ? a.hrs : st.why + ' · ' + a.hrs) + '</span></div>' +
       ((a.d || a.note) ? '<div class="desc">' + esc(short(a.d || a.note, 118)) + '</div>' : '') +
       '<div class="badges">' + placeBadges(a) + '</div>' +
-      '<div class="acts">' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Website', 'btn ghost') : ext(BR.lookHref(a.n, where), 'Look it up', 'btn ghost', 'Search for its official page')) + iconLinks(a.n, where) + addBtn('a:' + a.id, '', a.n) + '</div></article>';
+      '<div class="acts">' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Website', 'btn ghost') : ext(BR.lookHref(a.n, where), 'Look it up', 'btn ghost', 'Search for its official page')) + iconLinks(BR.ytAttr(a), a.n, where) + addBtn('a:' + a.id, '', a.n) + '</div></article>';
   };
   // a menu, not a home page: the restaurant's own menu page where it was found, otherwise a search that puts the menu first
   BR.menuHref = r => r.menu ? safeUrl(r.menu) : 'https://www.google.com/search?q=' + encodeURIComponent(r.n + ' ' + (r.h && r.h !== r.n && !/·/.test(r.h) ? r.h + ' ' : '') + 'Las Vegas menu');
@@ -680,7 +726,7 @@
       '<div class="m-side"><div class="m-sec m-risk"><h5>Sell-out risk' + (o ? ' · ' + esc(BR.fmtDay(o.d)) : '') + '</h5>' + BR.risk(ref, true) + '<ul>' +
       (ref.why || []).map(w => '<li>' + esc(w) + '</li>').join('') + '</ul><p class="fine">An estimate from the listings, the calendar and the news, not live inventory. Check availability before quoting.</p></div>' +
       '<div class="m-sec m-links"><h5>Tickets &amp; links</h5>' + (links || ext(BR.lookHref(ref.t, ref.prop || ref.v), 'Look it up', 'btn ghost', 'Search for this listing by its exact name and place')) +
-      (PERF.has(ref.cat) ? ext(BR.ytHref(ref.t, ref.cat === 'sports' ? 'highlights' : ''), icon('play') + 'YouTube', 'btn ghost') : '') +
+      ytBtn(BR.ytFor(ref)) +
       mapDir(ref.v || ref.t, evWhere(ref), ref.fb, BR.walkable(ref.prop)) + '</div>' + BR.shareBox(focusId ? 'o:' + focusId : 'k:' + key) +
       '<div class="m-sec"><h5>Where</h5><p>' + esc(where) + '</p></div>' +
       (ref.aka && ref.aka.length ? '<p class="fine">Also listed as ' + esc(ref.aka.join(' · ')) + '</p>' : '') +
@@ -699,7 +745,7 @@
       guestBlock(a.g, a.tags, [(ACAT[a.cat] || '').split(' & ')[0].toLowerCase()].concat(a.area === 'Downtown' ? ['downtown'] : [], BR.walkable(BR.placeProp(a)) && !a.fb ? ['walk from Fontainebleau'] : [])) + '</div>' +
       '<div class="m-side"><div class="m-sec"><h5>Price · ages</h5><p>' + esc(a.price || '—') + ' · ' + esc(a.age === 'All' ? 'All ages' : a.age || 'All ages') + '</p></div>' +
       '<div class="m-sec m-links"><h5>Book &amp; links</h5>' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Official site', 'btn ghost') : ext(BR.lookHref(a.n, where), 'Look it up', 'btn ghost')) +
-      ext(BR.ytHref(a.n), icon('play') + 'YouTube', 'btn ghost') + mapDir(a.n, where, a.fb, BR.walkable(BR.placeProp(a))) +
+      ytBtn(BR.ytAttr(a)) + mapDir(a.n, where, a.fb, BR.walkable(BR.placeProp(a))) +
       '<button type="button" class="btn gold" data-act="add" data-ref="a:' + esc(a.id) + '">' + icon('plus') + 'Add to itinerary</button></div>' + BR.shareBox('a:' + a.id) + reviews(a.n, where) +
       '<p class="fine">' + (a.ver ? 'Hours verified ' + esc(BR.fmtShort(a.ver)) + '.' : 'Hours from public listings: confirm before quoting.') + '</p></div></div>');
   };
