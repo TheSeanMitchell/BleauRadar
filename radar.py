@@ -922,7 +922,7 @@ TAB_RULES = [(t, re.compile(rx, re.I)) for t, rx in [
     # weather, traffic and the airport tell the desk how guests get around today: ahead of openings, holidays and sports
     ("City & Travel", r"lane closures?|road closures?|street closures?|traffic|detours?|freeway|\bi-15\b|\bairport\b|\breid\b|"
                       r"\bflights?\b|\bweather\b|forecast|\bwinds?\b|gusty|\bchilly\b|cold (?:weather|front|snap)|\bfreez|\brain\b|"
-                      r"\bstorms?\b|\bsnow\b|\btemps\b|temperatures?|heat (?:wave|warning)"),
+                      r"\bstorms?\b|\btemps\b|temperatures?|heat (?:wave|warning)"),
     ("Pop-ups & Limited", r"pop[- ]?ups?\b|limited[- ]time|one[- ]night[- ]only|one weekend only|limited run|"
                           r"for a limited|holiday market|christmas market|night market"),
     ("Sports", r"raiders|golden knights|\bvgk\b|\baces\b|\bufc\b|boxing|\bnfr\b|rodeo|grand prix|\bf1\b|\bnfl\b|"
