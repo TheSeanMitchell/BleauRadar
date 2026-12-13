@@ -1,6 +1,6 @@
 {
- "built_utc": "2026-12-13T14:33:08Z",
- "build_seconds": 52.0,
+ "built_utc": "2026-12-13T14:34:04Z",
+ "build_seconds": 46.5,
  "events": 8679,
  "next_7_days": 675,
  "next_30_days": 2663,
@@ -23,7 +23,7 @@
   "headliner": 15
  },
  "onsale_alerts": 6,
- "news": 247,
+ "news": 246,
  "ticketmaster_key": false,
  "sources": {
   "Concerts.Vegas later pages": "from the cache of 2026-12-13 02:33 UTC",
@@ -35,14 +35,14 @@
   "Vegas.com performances": 2567,
   "just announced": 104,
   "listed in the last 7 days": 104,
-  "news raw": 2965,
-  "news kept": 247,
+  "news raw": 2969,
+  "news kept": 246,
   "news filtered": {
    "off-topic": 368,
-   "not Vegas": 1196,
+   "not Vegas": 1190,
    "promo": 37,
    "not a concierge topic": 159,
-   "stale or copy site": 145
+   "stale or copy site": 146
   },
   "trends": 10,
   "fb offers": 7,
