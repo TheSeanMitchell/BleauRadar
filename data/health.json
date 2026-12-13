@@ -1,6 +1,6 @@
 {
- "built_utc": "2026-12-13T14:34:04Z",
- "build_seconds": 46.5,
+ "built_utc": "2026-12-13T14:37:19Z",
+ "build_seconds": 40.7,
  "events": 8679,
  "next_7_days": 675,
  "next_30_days": 2663,
@@ -35,14 +35,14 @@
   "Vegas.com performances": 2567,
   "just announced": 104,
   "listed in the last 7 days": 104,
-  "news raw": 2969,
+  "news raw": 2971,
   "news kept": 246,
   "news filtered": {
-   "off-topic": 368,
-   "not Vegas": 1190,
-   "promo": 37,
-   "not a concierge topic": 159,
-   "stale or copy site": 146
+   "not Vegas": 1211,
+   "off-topic": 374,
+   "promo": 38,
+   "not a concierge topic": 158,
+   "stale or copy site": 148
   },
   "trends": 10,
   "fb offers": 7,
