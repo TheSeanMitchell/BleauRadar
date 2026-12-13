@@ -919,6 +919,10 @@ TAB_RULES = [(t, re.compile(rx, re.I)) for t, rx in [
                        r"savings?|half[- ]off|\d+% off|\bfree (?:show|drinks?|parking|admission|entry|things|events?|"
                        r"tickets?|concerts?|fun)|cheap|bargain|staycation|locals? (?:deals?|rates?|discounts?)|"
                        r"\bcomp(?:s|ed)?\b|price (?:drop|cut)|under \$\d+|for \$\d+|resort credit"),
+    # weather, traffic and the airport tell the desk how guests get around today: ahead of openings, holidays and sports
+    ("City & Travel", r"lane closures?|road closures?|street closures?|traffic|detours?|freeway|\bi-15\b|\bairport\b|\breid\b|"
+                      r"\bflights?\b|\bweather\b|forecast|\bwinds?\b|gusty|\bchilly\b|cold (?:weather|front|snap)|\bfreez|\brain\b|"
+                      r"\bstorms?\b|\bsnow\b|\btemps\b|temperatures?|heat (?:wave|warning)"),
     ("Pop-ups & Limited", r"pop[- ]?ups?\b|limited[- ]time|one[- ]night[- ]only|one weekend only|limited run|"
                           r"for a limited|holiday market|christmas market|night market"),
     ("Sports", r"raiders|golden knights|\bvgk\b|\baces\b|\bufc\b|boxing|\bnfr\b|rodeo|grand prix|\bf1\b|\bnfl\b|"
@@ -944,6 +948,9 @@ NEWS_STOP = set(("the a an and or of to in for on at with from by is are was be 
 
 
 # Copy-paste and machine-written outlets that only repeat other papers' stories (seen in news.json, 13 Dec 2026)
+# index and search pages that read like headlines, and places named Las Vegas that are not the city
+NEWS_JUNK = re.compile(r"search results\s*$|\| news, weather, sports|topic chip|las vegas trail|santa rosa county|navarre|"
+                       r"las vegas,? (?:new mexico|nm)\b|\blas vegas (?:nm|n\.m\.)", re.I)
 NEWS_SKIP_SRC = re.compile(r"wisevoter|hoodline|deeparrival|rus tourism|travelhost|newsbreak|bvm sports|a to z sports|"
                            r"knowledia|newsbytes|headtopics|biztoc", re.I)
 _WD = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -1006,7 +1013,7 @@ def vegas_news(prior_items):
         t = pp.strip_source(htmllib.unescape(title or "")).strip()
         if len(t) < 24:
             continue
-        if _stale(t) or NEWS_SKIP_SRC.search(src or ""):
+        if _stale(t) or NEWS_SKIP_SRC.search(src or "") or NEWS_JUNK.search(t):
             why["stale or copy site"] = why.get("stale or copy site", 0) + 1
             continue
         fb = bool(TAB_RULES[0][1].search(t))
