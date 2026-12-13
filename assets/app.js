@@ -287,7 +287,11 @@
   function runSearch(q) {
     const box = $('#qres');
     if (!q.trim()) { showQuick(); return; }
-    const res = match(q), qq = res.fixed || q.trim();
+    const dq = dayOf(q);
+    if (dq && !dq.rest) { box.innerHTML = '<button type="button" class="qall" data-find="' + esc(q.trim()) + '">' + BR.icon('clock') + (dq.tom ? 'Everything on tomorrow' : 'Tonight: what starts next') + '<span>Enter</span></button>'; box.hidden = false; return; }
+    let res = match(dq ? dq.rest : q);
+    if (dq) { const fx = res.fixed; res = res.filter(x => x.type !== 'Shows & events' || (BR.byKey.get(x.k) || []).some(o => o.d === dq.d)); res.fixed = fx; }
+    const qq = dq ? q.trim() : res.fixed || q.trim();
     let html = (res.fixed ? '<div class="qfix">Nothing for “' + esc(q.trim()) + '”: showing <b>' + esc(res.fixed) + '</b></div>' : '') +
       (res.length ? '<button type="button" class="qall" data-find="' + esc(qq) + '">' + BR.icon('search') + 'Show all ' + res.length + ' results for “' + esc(qq) + '”<span>Enter</span></button>' : '') + '';
     ['Shows & events', 'Attractions & activities', 'Dining & bars'].forEach(g => {
@@ -300,6 +304,14 @@
     box.innerHTML = html || '<div class="qnone">No matches for “' + esc(q) + '”. Try one word: steak, brunch, burlesque, kids, rooftop, museum…</div>';
     box.hidden = false;
   }
+  // "comedy tonight", "magic tomorrow": the day word picks the date, the rest is what the guest wants
+  const DAYW = /\b(tonight|today|this evening|tomorrow night|tomorrow|tmrw)\b/g;
+  function dayOf(q) {
+    const f = BR.fold(q), m = f.match(DAYW); if (!m) return null;
+    const tom = /tom|tmrw/.test(m[0]), T = BR.lvParts().hh < 5 ? BR.addDays(BR.today(), -1) : BR.today();   // after midnight it is still last night
+    return { d: tom ? BR.addDays(T, 1) : T, tom, word: tom ? 'tomorrow' : 'tonight', rest: f.replace(DAYW, ' ').replace(/\b(on|for|at|this|whats|what is|what s)\b/g, ' ').replace(/\s+/g, ' ').trim() };
+  }
+  BR.dayOf = dayOf;
   function closeSearch() { const b = $('#qres'); if (b) { b.hidden = true; } }
   function showQuick() { const b = $('#qres'); if (b) { b.innerHTML = BR.quickHtml(); b.hidden = false; } }
 
@@ -311,12 +323,18 @@
     const guest = q.indexOf('@g:') === 0 ? q.slice(3) : '';
     let label = guest ? (BR.GUEST_LABEL[guest] || guest) : q;
     $('#q').value = guest ? '' : q;
-    const res = guest ? BR.sIdx.filter(x => (x.g || []).includes(guest)).sort((a, b) => (b.fb - a.fb) || (b.top - a.top) || ((b.score || 0) - (a.score || 0)) || a.t.localeCompare(b.t)) : match(q);
-    const F = BR.F, now = [], later = [], guideOnly = [];
+    const dq = guest ? null : dayOf(q);
+    if (dq && !dq.rest) {
+      if (!dq.tom) { BR.tonight(); return; }
+      const r = whenRange('tomorrow'); setRange(r[0], r[1], r[2], 'tomorrow');
+      document.getElementById('calendar').scrollIntoView({ behavior: 'smooth', block: 'start' }); BR.toast('Showing tomorrow: ' + BR.fmtDay(r[0])); return;
+    }
+    const res = guest ? BR.sIdx.filter(x => (x.g || []).includes(guest)).sort((a, b) => (b.fb - a.fb) || (b.top - a.top) || ((b.score || 0) - (a.score || 0)) || a.t.localeCompare(b.t)) : match(dq ? dq.rest : q);
+    const F = BR.F, A = dq ? dq.d : F.from, B = dq ? dq.d : F.to, now = [], later = [], guideOnly = [];
     res.filter(x => x.type === 'Shows & events').forEach(x => {
-      if (!x.k) { guideOnly.push(x); return; }
-      const occ = BR.byKey.get(x.k) || [], ins = occ.filter(o => o.d >= F.from && o.d <= F.to), list = ins.length ? ins : occ;
-      if (!list.length) return;
+      if (!x.k) { if (!dq) guideOnly.push(x); return; }
+      const occ = BR.byKey.get(x.k) || [], ins = occ.filter(o => o.d >= A && o.d <= B), list = ins.length ? ins : occ;
+      if (!list.length || (dq && !ins.length)) return;
       const g = { k: x.k, occ: list, best: list.reduce((a, b) => b.score > a.score ? b : a), fb: list.some(o => o.fb) };
       (ins.length ? now : later).push(g);
     });
@@ -324,18 +342,20 @@
     const attr = res.filter(x => x.type === 'Attractions & activities').map(x => x.x);
     const din = res.filter(x => x.type === 'Dining & bars').map(x => x.x);
     if (res.fixed) label = res.fixed;
+    if (dq) label = (res.fixed || dq.rest) + ' ' + dq.word;
+    const nShown = now.length + later.length + guideOnly.length + attr.length + din.length, inTxt = dq ? (dq.tom ? 'Tomorrow' : 'Tonight') : 'In their dates';
     if (!guest && res.length) BR.remember(label);
     BR.lastFind = { label: guest ? 'Good for ' + label : label, now, later, attr, din,
       order: ['S', 'A', 'D'].map(t => [res.findIndex(r => r.type[0] === t), t]).sort((a, b) => (a[0] < 0 ? 1e9 : a[0]) - (b[0] < 0 ? 1e9 : b[0])).map(x => x[1]) };
     const sec = (id, title, n) => n ? '<div class="rs-sec" id="rs-' + id + '"><div class="rs-sh"><h3>' + title + '</h3><span class="count">' + n + '</span></div><div class="grid" id="rs-g-' + id + '"></div></div>' : '';
-    const jump = [['now', 'In their dates', now.length], ['later', 'Later dates', later.length + guideOnly.length], ['attr', 'Things to do', attr.length], ['din', 'Dining & bars', din.length]]
+    const jump = [['now', inTxt, now.length], ['later', 'Later dates', later.length + guideOnly.length], ['attr', 'Things to do', attr.length], ['din', 'Dining & bars', din.length]]
       .filter(j => j[2]).map(j => '<button type="button" class="chip" data-rs="' + j[0] + '">' + j[1] + '<span class="n">' + j[2] + '</span></button>').join('');
     $('#results-body').innerHTML = BR.rsHead(guest ? 'Good for' : 'Everything for', '“' + esc(label) + '”', (res.fixed ? 'Nothing for “' + esc(q) + '”, so this is “' + esc(res.fixed) + '” · ' : '') +
-      res.length + ' matches · shows sorted with the guest’s dates first (' + esc(BR.rangeLabel()) + ') · tap any card for details, tickets and menus') +
+      nShown + ' matches · ' + (dq ? 'shows on ' + esc(BR.fmtDay(dq.d)) + ' only' : 'shows sorted with the guest’s dates first (' + esc(BR.rangeLabel()) + ')') + ' · tap any card for details, tickets and menus') +
       (jump ? '<div class="chips rs-jump">' + jump + '</div>' : '') +
-      (res.length ? '' : BR.empty('Nothing found for “' + esc(label) + '”. Try one word a guest would use: steak, brunch, burlesque, kids, rooftop, museum, pool, golf…')) +
+      (nShown ? '' : BR.empty('Nothing found for “' + esc(label) + '”. Try one word a guest would use: steak, brunch, burlesque, kids, rooftop, museum, pool, golf…')) +
       // the group holding the best match comes first: restaurants for "steak", shows for "burlesque", things to do for "museum"
-      [['S', sec('now', 'Shows &amp; events in their dates · ' + esc(BR.rangeLabel()), now.length) + sec('later', 'Shows &amp; events on later dates', later.length + guideOnly.length)],
+      [['S', sec('now', dq ? 'Shows &amp; events ' + dq.word + ' · ' + esc(BR.fmtDay(dq.d)) : 'Shows &amp; events in their dates · ' + esc(BR.rangeLabel()), now.length) + sec('later', 'Shows &amp; events on later dates', later.length + guideOnly.length)],
        ['A', sec('attr', 'Things to do', attr.length)], ['D', sec('din', 'Dining, bars &amp; clubs', din.length)]]
         .map(x => [res.findIndex(r => r.type[0] === x[0]), x[1]]).sort((a, b) => (a[0] < 0 ? 1e9 : a[0]) - (b[0] < 0 ? 1e9 : b[0])).map(x => x[1]).join('');
     if (now.length) BR.lazyGrid($('#rs-g-now'), now, BR.showCard);
@@ -490,7 +510,7 @@
       const res = match(q.value);
       // a full name opens it; a guest's word (steak, art, kids) always opens the full list; one whole-word name match opens it
       const qn = BR.fold(q.value).replace(APOS, '').replace(/[^a-z0-9+ ]+/g, ' ').trim(), isC = w => CONCEPTS.some(x => x[0].test(w));
-      const concept = isC(qn) || qn.split(/\s+/).some(isC), exact = res.filter(x => x.sw === 3);
+      const concept = isC(qn) || qn.split(/\s+/).some(isC) || !!dayOf(q.value), exact = res.filter(x => x.sw === 3);
       if (exact.length === 1 || (!concept && (res.length === 1 || (res[0] && res[0].sw >= 2 && !(res[1] && res[1].sw >= 2))))) { closeSearch(); BR.remember(q.value); BR.openRef((exact[0] || res[0]).ref); }
       else BR.find(q.value);
     });
