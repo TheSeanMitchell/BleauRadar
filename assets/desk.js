@@ -9,12 +9,12 @@
     encodeURIComponent([name, where, 'Las Vegas, NV'].filter(Boolean).join(', ')) + (walk ? '&travelmode=walking' : '');
 
   /* ---------- one tap for the questions the desk hears every day ---------- */
-  BR.QUICK = [['@tonight', 'Tonight'], ['steak', 'Steakhouses'], ['brunch', 'Brunch'], ['breakfast', 'Breakfast'], ['late night food', 'Late-night food'],
+  BR.QUICK = [['@tonight', 'Tonight'], ['@open', 'Open now'], ['steak', 'Steakhouses'], ['brunch', 'Brunch'], ['breakfast', 'Breakfast'], ['late night food', 'Late-night food'],
     ['kids', 'Kids & family'], ['free', 'Free things'], ['walking distance', 'Walk from here'], ['rooftop', 'Views & rooftops'], ['romantic', 'Romantic'],
     ['comedy', 'Comedy'], ['magic', 'Magic'], ['cirque', 'Cirque du Soleil'], ['burlesque', 'Burlesque'], ['clubs', 'Nightclubs'],
-    ['pool', 'Pools & dayclubs'], ['spa', 'Spa'], ['shopping', 'Shopping'], ['museum', 'Museums'], ['golf', 'Golf'], ['sports', 'Sports'], ['downtown', 'Downtown']];
+    ['pool', 'Pools & dayclubs'], ['spa', 'Spa'], ['shopping', 'Shopping'], ['museum', 'Museums'], ['golf', 'Golf'], ['sports', 'Sports'], ['watch the game', 'Watch the game'], ['new years eve', 'New Year’s Eve'], ['downtown', 'Downtown']];
   const qchip = (q, label, cls) => '<button type="button" class="qchip' + (cls ? ' ' + cls : '') + '" data-find="' + esc(q) + '">' +
-    (q === '@tonight' ? icon('clock') : '') + esc(label) + '</button>';
+    (q === '@tonight' || q === '@open' ? icon('clock') : '') + esc(label) + '</button>';
   BR.recent = () => { try { return JSON.parse(localStorage.getItem(RKEY) || '[]').slice(0, 8); } catch (e) { return []; } };
   BR.remember = q => {
     q = String(q || '').trim(); if (!q || q[0] === '@' || q.length > 60) return;
@@ -74,6 +74,23 @@
       sec('allday', 'On all day · times to confirm', T.open.length, '<div class="tn-rows">' + T.open.map(o => BR.evRow(o)).join('') + '</div>') +
       sec('late', 'Late-night food &amp; drinks', late.length, '<div class="grid" id="rs-g-late"></div>');
     if (late.length) BR.lazyGrid($('#rs-g-late'), late, BR.dinCard);
+    BR.openSheet();
+  };
+
+  // Open now: every restaurant, cafe, bar and club whose listed hours say it is open this minute, Fontainebleau first
+  BR.openNowSheet = function () {
+    if (!$('#modal').hidden) BR.closeModal();
+    const all = ((BR.D.dining && BR.D.dining.items) || []).filter(r => BR.openNow(r.hrs) === true)
+      .sort((a, b) => (b.fb - a.fb) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));
+    const fb = all.filter(r => r.fb), rest = all.filter(r => !r.fb), p = BR.lvParts();
+    const hm = ((p.hh + 11) % 12 + 1) + ':' + String(p.mi).padStart(2, '0') + (p.hh < 12 ? ' AM' : ' PM');
+    BR.lastFind = { label: 'Open now · ' + hm, order: ['D'], now: [], later: [], attr: [], din: all };
+    const sec = (id, title, n) => n ? '<div class="rs-sec"><div class="rs-sh"><h3>' + title + '</h3><span class="count">' + n + '</span></div><div class="grid" id="rs-g-' + id + '"></div></div>' : '';
+    $('#results-body').innerHTML = BR.rsHead('Open now in Las Vegas', 'Open at ' + esc(hm), all.length + ' places open by their listed hours · ' + fb.length +
+      ' at Fontainebleau · confirm before sending a guest') + (all.length ? '' : BR.empty('Nothing shows open hours at this minute.')) +
+      sec('ofb', 'At Fontainebleau', fb.length) + sec('oall', 'Around Las Vegas', rest.length);
+    if (fb.length) BR.lazyGrid($('#rs-g-ofb'), fb, BR.dinCard);
+    if (rest.length) BR.lazyGrid($('#rs-g-oall'), rest, BR.dinCard);
     BR.openSheet();
   };
 

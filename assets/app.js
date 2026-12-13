@@ -330,6 +330,7 @@
     q = String(q || '').trim(); if (!q) return;
     closeSearch(); if (!$('#modal').hidden) BR.closeModal();
     if (q === '@tonight') { BR.tonight(); return; }
+    if (q === '@open') { BR.openNowSheet(); return; }
     const guest = q.indexOf('@g:') === 0 ? q.slice(3) : '';
     let label = guest ? (BR.GUEST_LABEL[guest] || guest) : q;
     $('#q').value = guest ? '' : q;
@@ -612,6 +613,12 @@
     const boot = $('#boot'); if (boot) boot.remove();
     document.body.classList.remove('booting');
     spy(); weather();
+    // the page is long: a Top button appears once the desk has scrolled away from the search and the briefing
+    const up = document.createElement('button');
+    up.type = 'button'; up.className = 'to-top'; up.setAttribute('aria-label', 'Back to the top'); up.textContent = '↑ Top';
+    up.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    document.body.appendChild(up);
+    window.addEventListener('scroll', () => up.classList.toggle('show', window.scrollY > 1400), { passive: true });
     setInterval(weather, 30 * 60 * 1000);
     setInterval(() => BR.renderBrief(), 10 * 60 * 1000);      // open-now and tonight stay current through a shift
     setInterval(reload, 60 * 60 * 1000);

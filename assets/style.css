@@ -769,3 +769,9 @@ kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; padding: 2px 6px; bord
 #guest-chips:not(.all) .chip.gx:not(.on) { display: none; }
 .chip.gmore { border-style: dashed; color: var(--gold); font-weight: 700; background: transparent; }
 @media print { .chip.gmore { display: none; } }
+
+/* back to the top of the long page */
+.to-top { position: fixed; right: 18px; bottom: 18px; z-index: 60; padding: 10px 16px; border-radius: 999px; background: var(--navy); color: var(--gold-light); border: 1px solid var(--gold); font-weight: 800; font-size: 13px; box-shadow: var(--shadow); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.to-top.show { opacity: 1; pointer-events: auto; }
+body.rs-open .to-top { display: none; }
+@media print { .to-top { display: none !important; } }
