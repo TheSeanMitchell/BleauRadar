@@ -528,6 +528,53 @@ body.rs-open { overflow: hidden; }
   .results { padding: 8px 6px 30px; }
 }
 
+/* ---------- desk tools: quick asks, tonight, send to a guest, copy and print a list, getting around ---------- */
+.quick { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin: 0 0 18px; }
+.quick-h { font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); margin-right: 6px; }
+.qchip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--gold-line); background: #fff;
+  color: var(--navy); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s; }
+.qchip:hover, .qchip:focus-visible { background: var(--gold-soft); border-color: var(--gold); outline: none; }
+.qchip .i { width: 14px; height: 14px; color: var(--gold); }
+.qchip[data-find="@tonight"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.qchip[data-find="@tonight"] .i { color: var(--gold-light); }
+.qchip[data-find="@tonight"]:hover { background: #10284a; }
+.qchip.rec { font-weight: 700; color: var(--ink-2); border-color: var(--line); }
+.qquick { padding: 2px 2px 6px; }
+.qchips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; }
+.qchips .qchip { height: 30px; padding: 0 12px; font-size: 12.5px; }
+.qtip { font-size: 12px; color: var(--muted); padding: 2px 10px 0; margin: 0; }
+.qfix { font-size: 13px; color: var(--muted); padding: 8px 10px 4px; }
+.qfix b { color: var(--navy); }
+.rs-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.rs-acts .btn { height: 36px; padding: 0 13px; font-size: 12.5px; }
+.tn-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 8px; }
+.tn-rows .r { grid-template-columns: 86px 1fr auto; background: #fff; }
+.tn-rows .r.fb { background: linear-gradient(135deg, var(--navy), var(--navy-3)); }
+.r-time .soon { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .02em; color: var(--navy); background: var(--gold-soft); border-radius: 6px;
+  padding: 2px 6px; margin: 0 0 4px; width: max-content; max-width: 100%; }
+.r.fb .r-time .soon { background: rgba(205, 186, 130, .22); color: var(--gold-light); }
+.m-share .share-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.m-share .btn { height: 34px; }
+.copybox { width: 100%; min-height: 220px; margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font: 13px/1.45 var(--sans); color: var(--ink); resize: vertical; }
+.stale { background: #FFF4E2; color: #7A4300; border-bottom: 1px solid #F0CD93; padding: 9px 16px; text-align: center; font-size: 13.5px; font-weight: 700; }
+.gt-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+.gt-card { background: #fff; border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px; box-shadow: var(--shadow); }
+.gt-card h3 { font-family: var(--serif); font-size: 21px; color: var(--navy); margin: 0 0 4px; font-weight: 600; }
+.gt-card h3 + .fine { margin: 0 0 12px; }
+.gt-card ul + h3 { margin-top: 18px; }
+.dests { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.dest { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+  color: var(--navy); font-weight: 800; font-size: 13px; text-decoration: none; background: #FFFDF8; }
+.dest:hover { border-color: var(--gold); background: var(--gold-soft); }
+.dest .i { width: 15px; height: 15px; color: var(--gold); }
+.dest small { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.gt-links, .gt-tips { margin: 8px 0 0; padding-left: 18px; }
+.gt-links li, .gt-tips li { margin: 6px 0; font-size: 14px; line-height: 1.45; }
+.gt-links a { color: var(--blue); font-weight: 700; }
+@media (max-width: 900px) { .gt-grid { grid-template-columns: 1fr; } .tn-rows { grid-template-columns: 1fr; } .rs-acts .btn { height: 34px; padding: 0 10px; } }
+@media (max-width: 600px) { .quick { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; margin-left: -4px; margin-right: -4px; } .quick-h { display: none; }
+  .rs-acts { justify-content: flex-start; } }
+
 @media (max-width: 1180px) {
   .glance { grid-template-columns: repeat(4, 1fr); }
   .wxk { grid-column: 1 / -1; }

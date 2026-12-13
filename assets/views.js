@@ -637,6 +637,9 @@
     ext('https://www.google.com/search?q=' + encodeURIComponent(n + ' ' + (where || '') + ' Las Vegas reviews'), 'Google', 'lnk') + '</p>';
   const WALK = new Set(['Fontainebleau', 'Sahara', 'Circus Circus', 'Resorts World', 'Wynn & Encore', 'Las Vegas Convention Center']);
   BR.walkable = p => WALK.has(p);
+  // directions with live traffic from Fontainebleau; on property a map is enough
+  const mapDir = (n, where, fb, walk) => fb ? ext(BR.mapHref(n, where), icon('pin') + 'Map', 'btn ghost') :
+    ext(BR.dirHref(n, where, walk), icon('pin') + (walk ? 'Walk there' : 'Directions'), 'btn ghost', 'Route and travel time from Fontainebleau');
   function guidePattern(s) {
     const G = BR.D.guide || {};
     return '<div class="m-sec"><h5>Weekly pattern · ' + esc(G.label || 'desk show guide') + '</h5><div class="gpat">' + (G.days || []).map((d, i) =>
@@ -678,7 +681,7 @@
       (ref.why || []).map(w => '<li>' + esc(w) + '</li>').join('') + '</ul><p class="fine">An estimate from the listings, the calendar and the news, not live inventory. Check availability before quoting.</p></div>' +
       '<div class="m-sec m-links"><h5>Tickets &amp; links</h5>' + (links || ext(BR.lookHref(ref.t, ref.prop || ref.v), 'Look it up', 'btn ghost', 'Search for this listing by its exact name and place')) +
       (PERF.has(ref.cat) ? ext(BR.ytHref(ref.t, ref.cat === 'sports' ? 'highlights' : ''), icon('play') + 'YouTube', 'btn ghost') : '') +
-      ext(BR.mapHref(ref.v || ref.t, evWhere(ref)), icon('pin') + 'Map', 'btn ghost') + '</div>' +
+      mapDir(ref.v || ref.t, evWhere(ref), ref.fb, BR.walkable(ref.prop)) + '</div>' + BR.shareBox(focusId ? 'o:' + focusId : 'k:' + key) +
       '<div class="m-sec"><h5>Where</h5><p>' + esc(where) + '</p></div>' +
       (ref.aka && ref.aka.length ? '<p class="fine">Also listed as ' + esc(ref.aka.join(' · ')) + '</p>' : '') +
       '<p class="fine">Source: ' + esc((ref.srcs || [ref.src || 'Desk show guide']).filter(Boolean).join(' · ')) + '</p></div></div>');
@@ -696,8 +699,8 @@
       guestBlock(a.g, a.tags, [(ACAT[a.cat] || '').split(' & ')[0].toLowerCase()].concat(a.area === 'Downtown' ? ['downtown'] : [], BR.walkable(BR.placeProp(a)) && !a.fb ? ['walk from Fontainebleau'] : [])) + '</div>' +
       '<div class="m-side"><div class="m-sec"><h5>Price · ages</h5><p>' + esc(a.price || '—') + ' · ' + esc(a.age === 'All' ? 'All ages' : a.age || 'All ages') + '</p></div>' +
       '<div class="m-sec m-links"><h5>Book &amp; links</h5>' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Official site', 'btn ghost') : ext(BR.lookHref(a.n, where), 'Look it up', 'btn ghost')) +
-      ext(BR.ytHref(a.n), icon('play') + 'YouTube', 'btn ghost') + ext(BR.mapHref(a.n, where), icon('pin') + 'Map', 'btn ghost') +
-      '<button type="button" class="btn gold" data-act="add" data-ref="a:' + esc(a.id) + '">' + icon('plus') + 'Add to itinerary</button></div>' + reviews(a.n, where) +
+      ext(BR.ytHref(a.n), icon('play') + 'YouTube', 'btn ghost') + mapDir(a.n, where, a.fb, BR.walkable(BR.placeProp(a))) +
+      '<button type="button" class="btn gold" data-act="add" data-ref="a:' + esc(a.id) + '">' + icon('plus') + 'Add to itinerary</button></div>' + BR.shareBox('a:' + a.id) + reviews(a.n, where) +
       '<p class="fine">' + (a.ver ? 'Hours verified ' + esc(BR.fmtShort(a.ver)) + '.' : 'Hours from public listings: confirm before quoting.') + '</p></div></div>');
   };
   BR.openDining = function (id) {
@@ -713,7 +716,7 @@
       (r.note ? '<div class="m-sec"><h5>Concierge note</h5><p>' + esc(r.note) + '</p></div>' : '') +
       guestBlock(r.g, r.tags, [].concat(r.area === 'Downtown' ? ['downtown'] : [], BR.walkable(BR.placeProp(r)) && !r.fb ? ['walk from Fontainebleau'] : [])) + '</div>' +
       '<div class="m-side"><div class="m-sec m-links"><h5>Reserve &amp; links</h5>' + reserveBtn(r) + menuBtn(r) + (r.u ? ext(safeUrl(r.u), 'Official site', 'btn ghost') : '') +
-      ext(BR.mapHref(r.n, where), icon('pin') + 'Map', 'btn ghost') + '<button type="button" class="btn gold" data-act="add" data-ref="r:' + esc(r.id) + '">' + icon('plus') + 'Add to itinerary</button></div>' +
+      mapDir(r.n, where, r.fb, BR.walkable(BR.placeProp(r))) + '<button type="button" class="btn gold" data-act="add" data-ref="r:' + esc(r.id) + '">' + icon('plus') + 'Add to itinerary</button></div>' + BR.shareBox('r:' + r.id) +
       reviews(r.n, where) +
       '<p class="fine">' + (r.ver ? 'Hours verified ' + esc(BR.fmtShort(r.ver)) + '.' : 'Hours from public listings: confirm before booking.') + ' Booking links use ' +
       esc(BR.fmtDay(BR.resParams().d)) + ', ' + esc(BR.to12(BR.resParams().tm)) + ', party of ' + BR.resParams().p + '.</p></div></div>');

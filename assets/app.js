@@ -95,7 +95,7 @@
   // what a guest says → the words the listings use: "steak" finds every steakhouse, "burlesque" every revue, "breakfast" every
   // café and diner. A word ending in $ must be the whole word ("bar$" is not "barbecue", "spa$" is not "Spanish").
   const CONCEPTS = [
-    [/^(steaks?|steakhouses?|steak ?house|chophouses?|prime rib|wagyu|ribeye)$/, ['steak', 'chophouse', 'prime rib', 'wagyu', 'porterhouse']],
+    [/^(steaks?|steakhouses?|steak ?house|chophouses?|prime rib|wagyu|ribeye|stake|stake ?house)$/, ['steak', 'chophouse', 'prime rib', 'wagyu', 'porterhouse']],
     [/^burgers?$/, ['burger']],
     [/^(seafood|fish|oysters?|lobsters?|crabs?|shellfish|raw bar|shrimp)$/, ['seafood', 'oyster', 'fish$', 'lobster', 'crab', 'raw bar', 'crudo', 'ceviche', 'shrimp', 'sushi']],
     [/^(sushi|omakase|sashimi|hand ?rolls?)$/, ['sushi', 'omakase', 'handroll', 'sashimi', 'kaiseki']],
@@ -133,7 +133,7 @@
     [/^(cirque|acrobats?|acrobatics|cirque du soleil)$/, ['cirque', 'acrobat']],
     [/^(clubs?|nightclubs?|dancing|djs?|nightlife|party|partying)$/, ['nightclub', 'club$', 'dj$', 'djs$', 'lounge', 'dayclub']],
     [/^(pools?|dayclubs?|pool party|pool parties|cabanas?)$/, ['pool', 'dayclub', 'cabana']],
-    [/^(spa|spas|massages?|relax|facials?)$/, ['spa$', 'massage', 'wellness']],
+    [/^(spa|spas|massages?|relax|facials?)$/, ['spa$', 'spas$', 'massage', 'facial'], 1],      // never "Spanish"
     [/^(shop|shops|shopping|mall|malls|outlets?|stores?|boutiques?)$/, ['shopping', 'shops', 'mall$', 'outlet', 'boutique']],
     [/^(art|arts|galler(y|ies)|murals?)$/, ['art$', 'arts$', 'gallery', 'museum', 'exhibit', 'mural', 'immersive', 'meow wolf']],
     [/^(museums?|history|exhibits?|exhibitions?)$/, ['museum', 'exhibit', 'history']],
@@ -147,6 +147,8 @@
     [/^(christmas|holidays?|santa|holiday lights|xmas)$/, ['christmas', 'holiday', 'santa', 'lights', 'ice rink', 'winter']],
     [/^(new years?|new years eve|nye|fireworks|countdown)$/, ['new year', 'nye$', 'countdown', 'firework']],
     [/^(downtown|fremont|fremont street|old vegas|arts district|fremont east)$/, ['downtown', 'fremont', 'arts district']],
+    // "walk" means near Fontainebleau, never a name with Walk in it (Walker, Wine Walk): the third field keeps the raw word out
+    [/^(walk|walking|walkable|walking distance|nearby|near by|near here|close by|next door)$/, ['walk from fontainebleau'], 1],
     [/^(cocktails?|bars?|drinks?|lounges?|mixology)$/, ['cocktail', 'bar$', 'bars$', 'lounge', 'speakeasy', 'tiki', 'mezcal']],
     [/^(speakeasy|speakeasies|hidden bars?)$/, ['speakeasy', 'hidden']],
     [/^(wine|wine bars?)$/, ['wine']],
@@ -162,7 +164,8 @@
     [/^(edm|house music|techno|electronic)$/, ['edm$', 'house$', 'dj$', 'electronic']],
   ];
   const QSTOP = new Set('a an the for in on at to of and or with best good great top some any place places spot spots something somewhere where what me find get want looking go eat eating drink drinking do things thing please is are there can i we'.split(' '));
-  const WORDS = s => ' ' + BR.fold(s).replace(APOS, '').replace(/[^a-z0-9+]+/g, ' ').trim() + ' ';
+  // Downtown Summerlin is a mall in Summerlin: it must not answer "downtown"
+  const WORDS = s => ' ' + BR.fold(s).replace(APOS, '').replace(/[^a-z0-9+]+/g, ' ').replace(/\bdowntown summerlin\b/g, 'summerlin').trim() + ' ';
   const SHOWY = new Set(['production', 'cirque', 'magic', 'comedy', 'headliner', 'tribute', 'adult']);
   function buildIndex() {
     const idx = [], walk = p => BR.walkable && BR.walkable(p) ? ' walk from fontainebleau' : '';
@@ -171,7 +174,7 @@
       const vi = BR.vcInfo(o) || {};
       idx.push({ type: 'Shows & events', ref: 'k:' + k, k, t: o.t, fb: !!o.fb, top: !!o.top, score: best.score, g: best.g, cat: o.cat,
         sub: BR.venueTxt(o) + ' · next ' + BR.fmtDay(o.d) + (occs.length > 1 ? ' · ' + occs.length + ' dates' : ''),
-        hs: WORDS([o.t, (o.aka || []).join(' '), BR.catLabel(o.cat), SHOWY.has(o.cat) ? 'show' : '', o.ecat, (o.tags || []).join(' '), o.free ? 'free' : ''].join(' ')),
+        hs: WORDS([o.t, (o.aka || []).join(' '), o.area === 'Downtown' ? 'downtown' : '', BR.catLabel(o.cat), SHOWY.has(o.cat) ? 'show' : '', o.ecat, (o.tags || []).join(' '), o.free ? 'free' : ''].join(' ')),
         hay: WORDS([o.t, o.v, o.h, o.prop, o.area, BR.catLabel(o.cat), SHOWY.has(o.cat) ? 'show' : '', o.ecat, (o.tags || []).join(' '), (o.feat || []).join(' '),
           o.desc, vi.d, o.note, o.free ? 'free' : '', /18\+|21\+/.test(o.age || '') ? 'adults only' : '', walk(o.prop)].join(' ')) });
     });
@@ -182,19 +185,19 @@
     });
     ((BR.D.attractions && BR.D.attractions.items) || []).forEach(a => idx.push({ type: 'Attractions & activities', ref: 'a:' + a.id, t: a.n, fb: !!a.fb, top: !!a.top, g: a.g, x: a,
       sub: [BR.ACAT[a.cat], a.h && a.h !== a.n ? a.h : '', a.area].filter(Boolean).join(' · '),
-      hs: WORDS([a.n, BR.ACAT[a.cat], (a.tags || []).join(' ')].join(' ')),
+      hs: WORDS([a.n, BR.ACAT[a.cat], (a.tags || []).join(' '), a.area === 'Downtown' ? 'downtown' : ''].join(' ')),
       hay: WORDS([a.n, a.h, a.area, BR.ACAT[a.cat], (a.tags || []).join(' '), a.note, a.d, /free/i.test(a.price || '') ? 'free' : '', a.price === '$' ? 'budget' : '', walk(BR.placeProp(a))].join(' ')) }));
     ((BR.D.dining && BR.D.dining.items) || []).forEach(r => idx.push({ type: 'Dining & bars', ref: 'r:' + r.id, t: r.n, fb: !!r.fb, top: !!r.top, g: r.g, x: r,
       sub: [(r.cuisine || []).join(', '), r.h && r.h !== r.n ? r.h : r.area, r.price].filter(Boolean).join(' · '),
-      hs: WORDS([r.n, (r.cuisine || []).join(' '), (r.tags || []).join(' '), (r.known || []).join(' '), (r.meal || []).map(m => BR.MEAL[m] || m).join(' '), BR.KIND[r.kind]].join(' ')),
+      hs: WORDS([r.n, (r.cuisine || []).join(' '), (r.tags || []).join(' '), (r.known || []).join(' '), (r.meal || []).map(m => BR.MEAL[m] || m).join(' '), BR.KIND[r.kind], r.area === 'Downtown' ? 'downtown' : ''].join(' ')),
       hay: WORDS([r.n, r.h, r.area, (r.cuisine || []).join(' '), (r.tags || []).join(' '), (r.known || []).join(' '), r.chef, (r.meal || []).map(m => BR.MEAL[m] || m).join(' '),
-        BR.KIND[r.kind], r.note, r.d, r.price === '$' ? 'budget cheap eats' : r.price === '$$$$' ? 'luxury fine dining' : '', walk(BR.placeProp(r))].join(' ')) }));
+        BR.KIND[r.kind], 'food dining eat', r.note, r.d, r.price === '$' ? 'budget cheap eats' : r.price === '$$$$' ? 'luxury fine dining' : '', walk(BR.placeProp(r))].join(' ')) }));
     BR.sIdx = idx;
   }
   // a typed word → the forms to look for: a guest's word through CONCEPTS, otherwise the word (and its singular) at a word start
   function alts(w) {
     const c = CONCEPTS.find(x => x[0].test(w));
-    if (c) return c[1].concat(w.length > 2 ? [w] : []);
+    if (c) return c[1].concat(w.length > 2 && !c[2] ? [w] : []);
     const a = [w];
     if (w.length > 3 && /s$/.test(w)) a.push(w.slice(0, -1));
     if (w.length > 4 && /es$/.test(w)) a.push(w.slice(0, -2));
@@ -215,7 +218,49 @@
     }
     return out;
   }
-  function match(q) {
+  // a word typed a letter off ("stake", "burlesk", "sushie") finds the nearest word the listings use
+  let VOC = null;
+  function vocab() {
+    if (VOC && VOC.src === BR.sIdx) return VOC.m;
+    const m = new Map(), add = s => String(s || '').split(' ').forEach(w => { if (w.length >= 3 && !/\d/.test(w)) m.set(w, (m.get(w) || 0) + 1); });
+    BR.sIdx.forEach(x => add(x.hs));
+    CONCEPTS.forEach(c => { add(WORDS(c[0].source.replace(/[\^$()?|*+.[\]\\]/g, ' '))); c[1].forEach(a => add(WORDS(a))); });
+    VOC = { src: BR.sIdx, m }; return m;
+  }
+  function dist(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    const d = [];
+    for (let i = 0; i <= a.length; i++) { d[i] = [i]; }
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      let lo = 1e9;
+      for (let j = 1; j <= b.length; j++) {
+        let v = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, d[i - 2][j - 2] + 1);
+        d[i][j] = v; if (v < lo) lo = v;
+      }
+      if (lo > max) return max + 1;
+    }
+    return d[a.length][b.length];
+  }
+  function fixQ(q) {
+    const V = vocab(), words = BR.fold(q).replace(APOS, '').replace(/[^a-z0-9+ ]+/g, ' ').trim().split(/\s+/);
+    let changed = false;
+    const out = words.map(w => {
+      if (w.length < 4 || V.has(w) || QSTOP.has(w)) return w;
+      const max = w.length >= 7 ? 2 : 1; let best = '', bd = max + 1, bf = 0;
+      V.forEach((f, v) => { const dd = dist(w, v, max); if (dd < bd || (dd === bd && f > bf)) { best = v; bd = dd; bf = f; } });
+      if (best && bd <= max) { changed = true; return best; }
+      if (w.length >= 6) {           // further off ("burlesk"): the most common word starting the same way
+        const pre = w.slice(0, 5); let pb = '', pf = 0;
+        V.forEach((f, v) => { if (v.length > pre.length && v.startsWith(pre) && f > pf) { pb = v; pf = f; } });
+        if (pb) { changed = true; return pb; }
+      }
+      return w;
+    });
+    return changed ? out.join(' ') : '';
+  }
+  function match(q, noFix) {
     const groups = parseQ(q); if (!groups.length) return [];
     const bare = s => BR.fold(s).replace(APOS, '').replace(/[^a-z0-9+]+/g, ' ').trim(), pb = bare(q);
     const res = [];
@@ -234,15 +279,17 @@
     const concept = isC(qn) || qn.split(/\s+/).some(isC);
     res.sort((a, b) => ((b.sw === 3) - (a.sw === 3)) || (concept ? 0 : ((b.sw >= 2) - (a.sw >= 2))) || (b.rel - a.rel) || (b.fb - a.fb) || (b.top - a.top) ||
       (b.sw - a.sw) || ((b.score || 0) - (a.score || 0)) || a.t.localeCompare(b.t));
+    if (!res.length && !noFix) { const f = fixQ(q); if (f) { const r2 = match(f, true); r2.fixed = f; return r2; } }
     return res;
   }
   BR.searchMatch = match;
   const inStay = x => { if (!x.k) return false; const F = BR.F; return (BR.byKey.get(x.k) || []).some(o => o.d >= F.from && o.d <= F.to); };
   function runSearch(q) {
     const box = $('#qres');
-    if (!q.trim()) { closeSearch(); return; }
-    const res = match(q);
-    let html = res.length ? '<button type="button" class="qall" data-find="' + esc(q.trim()) + '">' + BR.icon('search') + 'Show all ' + res.length + ' results for “' + esc(q.trim()) + '”<span>Enter</span></button>' : '';
+    if (!q.trim()) { showQuick(); return; }
+    const res = match(q), qq = res.fixed || q.trim();
+    let html = (res.fixed ? '<div class="qfix">Nothing for “' + esc(q.trim()) + '”: showing <b>' + esc(res.fixed) + '</b></div>' : '') +
+      (res.length ? '<button type="button" class="qall" data-find="' + esc(qq) + '">' + BR.icon('search') + 'Show all ' + res.length + ' results for “' + esc(qq) + '”<span>Enter</span></button>' : '') + '';
     ['Shows & events', 'Attractions & activities', 'Dining & bars'].forEach(g => {
       let r = res.filter(x => x.type === g); if (!r.length) return;
       if (g === 'Shows & events') r = r.filter(inStay).concat(r.filter(x => !inStay(x)));
@@ -254,13 +301,15 @@
     box.hidden = false;
   }
   function closeSearch() { const b = $('#qres'); if (b) { b.hidden = true; } }
+  function showQuick() { const b = $('#qres'); if (b) { b.innerHTML = BR.quickHtml(); b.hidden = false; } }
 
   /* ---------- the results sheet: everything for one word or tag, with tickets, menus and + to the itinerary ---------- */
   BR.find = function (q) {
     q = String(q || '').trim(); if (!q) return;
     closeSearch(); if (!$('#modal').hidden) BR.closeModal();
+    if (q === '@tonight') { BR.tonight(); return; }
     const guest = q.indexOf('@g:') === 0 ? q.slice(3) : '';
-    const label = guest ? (BR.GUEST_LABEL[guest] || guest) : q;
+    let label = guest ? (BR.GUEST_LABEL[guest] || guest) : q;
     $('#q').value = guest ? '' : q;
     const res = guest ? BR.sIdx.filter(x => (x.g || []).includes(guest)).sort((a, b) => (b.fb - a.fb) || (b.top - a.top) || ((b.score || 0) - (a.score || 0)) || a.t.localeCompare(b.t)) : match(q);
     const F = BR.F, now = [], later = [], guideOnly = [];
@@ -274,12 +323,15 @@
     later.sort((a, b) => BR.byTime(a.occ[0], b.occ[0]));
     const attr = res.filter(x => x.type === 'Attractions & activities').map(x => x.x);
     const din = res.filter(x => x.type === 'Dining & bars').map(x => x.x);
+    if (res.fixed) label = res.fixed;
+    if (!guest && res.length) BR.remember(label);
+    BR.lastFind = { label: guest ? 'Good for ' + label : label, now, later, attr, din,
+      order: ['S', 'A', 'D'].map(t => [res.findIndex(r => r.type[0] === t), t]).sort((a, b) => (a[0] < 0 ? 1e9 : a[0]) - (b[0] < 0 ? 1e9 : b[0])).map(x => x[1]) };
     const sec = (id, title, n) => n ? '<div class="rs-sec" id="rs-' + id + '"><div class="rs-sh"><h3>' + title + '</h3><span class="count">' + n + '</span></div><div class="grid" id="rs-g-' + id + '"></div></div>' : '';
     const jump = [['now', 'In their dates', now.length], ['later', 'Later dates', later.length + guideOnly.length], ['attr', 'Things to do', attr.length], ['din', 'Dining & bars', din.length]]
       .filter(j => j[2]).map(j => '<button type="button" class="chip" data-rs="' + j[0] + '">' + j[1] + '<span class="n">' + j[2] + '</span></button>').join('');
-    $('#results-body').innerHTML = '<div class="rs-head"><div><div class="eyebrow">' + (guest ? 'Good for' : 'Everything for') + '</div><h2>“' + esc(label) + '”</h2><p>' + res.length +
-      ' matches · shows sorted with the guest’s dates first (' + esc(BR.rangeLabel()) + ') · tap any card for details, tickets and menus</p></div>' +
-      '<button type="button" class="icon-btn rs-x" data-act="rs-close" aria-label="Close the results">' + BR.icon('x') + '</button></div>' +
+    $('#results-body').innerHTML = BR.rsHead(guest ? 'Good for' : 'Everything for', '“' + esc(label) + '”', (res.fixed ? 'Nothing for “' + esc(q) + '”, so this is “' + esc(res.fixed) + '” · ' : '') +
+      res.length + ' matches · shows sorted with the guest’s dates first (' + esc(BR.rangeLabel()) + ') · tap any card for details, tickets and menus') +
       (jump ? '<div class="chips rs-jump">' + jump + '</div>' : '') +
       (res.length ? '' : BR.empty('Nothing found for “' + esc(label) + '”. Try one word a guest would use: steak, brunch, burlesque, kids, rooftop, museum, pool, golf…')) +
       // the group holding the best match comes first: restaurants for "steak", shows for "burlesque", things to do for "museum"
@@ -363,6 +415,9 @@
     if (act) {
       const a = act.dataset.act;
       if (a === 'rs-close') { BR.closeResults(); return; }
+      if (a === 'rs-copy') { BR.listCopy(); return; }
+      if (a === 'rs-print') { BR.listPrint(); return; }
+      if (a === 'share') { e.preventDefault(); BR.share(act.dataset.how, act.dataset.ref); return; }
       if (a === 'add') { e.preventDefault(); addRef(act.dataset.ref); return; }
       if (a === 'bravo') { e.preventDefault(); bravoCopy(act.dataset.t); return; }
       if (a === 'close') { BR.closeModal(); return; }
@@ -387,6 +442,9 @@
     }
   }
   function onKey(e) {
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') && !e.target.isContentEditable) {
+      e.preventDefault(); const q = $('#q'); q.focus(); q.select(); if (!q.value.trim()) showQuick(); return;
+    }
     if (e.key === 'Escape') {
       if (!$('#modal').hidden) BR.closeModal();
       else if ($('#itin').classList.contains('open')) BR.itinClose();
@@ -424,7 +482,7 @@
     $('#din-party').addEventListener('change', e => { BR.din.party = Math.max(1, parseInt(e.target.value, 10) || 2); BR.renderDining(); });
     const q = $('#q'), go = BR.debounce(() => runSearch(q.value), 120);
     q.addEventListener('input', go);
-    q.addEventListener('focus', () => { if (q.value.trim()) runSearch(q.value); });
+    q.addEventListener('focus', () => { if (q.value.trim()) runSearch(q.value); else showQuick(); });
     // Enter: a name typed in full opens that listing; anything else ("steak", "burlesque", "kids") opens every match
     q.addEventListener('keydown', e => {
       if (e.key !== 'Enter' || !q.value.trim()) return;
@@ -433,7 +491,7 @@
       // a full name opens it; a guest's word (steak, art, kids) always opens the full list; one whole-word name match opens it
       const qn = BR.fold(q.value).replace(APOS, '').replace(/[^a-z0-9+ ]+/g, ' ').trim(), isC = w => CONCEPTS.some(x => x[0].test(w));
       const concept = isC(qn) || qn.split(/\s+/).some(isC), exact = res.filter(x => x.sw === 3);
-      if (exact.length === 1 || (!concept && (res.length === 1 || (res[0] && res[0].sw >= 2 && !(res[1] && res[1].sw >= 2))))) { closeSearch(); BR.openRef((exact[0] || res[0]).ref); }
+      if (exact.length === 1 || (!concept && (res.length === 1 || (res[0] && res[0].sw >= 2 && !(res[1] && res[1].sw >= 2))))) { closeSearch(); BR.remember(q.value); BR.openRef((exact[0] || res[0]).ref); }
       else BR.find(q.value);
     });
     $('#settings-open').addEventListener('click', openSettings);
@@ -476,7 +534,7 @@
     BR.vcReset(); BR.build(); buildIndex();
     const F = BR.F, T = BR.today();
     if (F.from < T) { const n = BR.diffDays(F.from, F.to); F.from = T; if (F.to < T) F.to = BR.addDays(T, n); if (F.sel < T) F.sel = T; }
-    BR.renderGuide(); BR.renderNews(); BR.renderOnsale(); BR.refresh(); BR.renderFooter();
+    BR.renderGuide(); BR.renderNews(); BR.renderOnsale(); BR.refresh(); BR.renderFooter(); BR.staleCheck();
   }
   function clock() {
     const p = BR.lvParts();
@@ -494,7 +552,7 @@
     if (!BR.settings.bravo && cfg.bravo && cfg.bravo.url) BR.settings.bravo = cfg.bravo.url;
     BR.build(); buildFinder(); BR.renderDiningFilters(); BR.itinWire(); wire(); buildIndex();
     BR.renderGuide(); BR.renderNews(); BR.renderOnsale();
-    BR.refresh(); BR.renderFooter(); BR.renderItin();
+    BR.refresh(); BR.renderFooter(); BR.renderItin(); BR.renderQuick(); BR.renderGetting(); BR.staleCheck();
     const boot = $('#boot'); if (boot) boot.remove();
     document.body.classList.remove('booting');
     spy(); weather();
