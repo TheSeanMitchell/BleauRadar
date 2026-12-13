@@ -949,7 +949,7 @@ NEWS_STOP = set(("the a an and or of to in for on at with from by is are was be 
 
 # Copy-paste and machine-written outlets that only repeat other papers' stories (seen in news.json, 13 Dec 2026)
 # index and search pages that read like headlines, and places named Las Vegas that are not the city
-NEWS_JUNK = re.compile(r"search results\s*$|\| news, weather, sports|topic chip|las vegas trail|santa rosa county|navarre|"
+NEWS_JUNK = re.compile(r"\bsearch results\b|\| news, weather, sports|topic chip|las vegas trail|santa rosa county|navarre|"
                        r"las vegas,? (?:new mexico|nm)\b|\blas vegas (?:nm|n\.m\.)", re.I)
 NEWS_SKIP_SRC = re.compile(r"wisevoter|hoodline|deeparrival|rus tourism|travelhost|newsbreak|bvm sports|a to z sports|"
                            r"knowledia|newsbytes|headtopics|biztoc", re.I)
