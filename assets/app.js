@@ -294,9 +294,12 @@
   }
   BR.searchMatch = match;
   const inStay = x => { if (!x.k) return false; const F = BR.F; return (BR.byKey.get(x.k) || []).some(o => o.d >= F.from && o.d <= F.to); };
+  // "open now", "what's open", "restaurants open now" ask for the Open now list ("open" alone and "now open" stay searches for new openings)
+  const OPEN_Q = /^(?:(?:what['’]?s|whats|what is|who['’]?s|anything|places?|restaurants?|food|bars?|kitchens?)\s+)?open(?:\s+right)?\s+now\??$|^(?:what['’]?s|whats|what is|who['’]?s|anything)\s+open\??$/i;
   function runSearch(q) {
     const box = $('#qres');
     if (!q.trim()) { showQuick(); return; }
+    if (OPEN_Q.test(q.trim())) { box.innerHTML = '<button type="button" class="qall" data-find="@open">' + BR.icon('clock') + 'Open now: every place open this minute, Fontainebleau first<span>Enter</span></button>'; box.hidden = false; return; }
     const dq = dayOf(q);
     if (dq && !dq.rest) { box.innerHTML = '<button type="button" class="qall" data-find="' + esc(q.trim()) + '">' + BR.icon('clock') + (dq.tom ? 'Everything on tomorrow' : 'Tonight: what starts next') + '<span>Enter</span></button>'; box.hidden = false; return; }
     let res = match(dq ? dq.rest : q);
@@ -345,7 +348,7 @@
     if (q === '@tonight') { BR.tonight(); return; }
     if (q === '@open') { BR.openNowSheet(); return; }
     // "open now", "what's open", "restaurants open now": the Open now list ("open" alone and "now open" stay searches for new openings)
-    if (/^(?:(?:what['’]?s|whats|what is|who['’]?s|anything|places?|restaurants?|food|bars?|kitchens?)\s+)?open(?:\s+right)?\s+now\??$|^(?:what['’]?s|whats|what is|who['’]?s|anything)\s+open\??$/i.test(q)) { $('#q').value = ''; BR.openNowSheet(); return; }
+    if (OPEN_Q.test(q)) { $('#q').value = ''; BR.openNowSheet(); return; }
     const guest = q.indexOf('@g:') === 0 ? q.slice(3) : '';
     let label = guest ? (BR.GUEST_LABEL[guest] || guest) : q;
     $('#q').value = guest ? '' : q;
