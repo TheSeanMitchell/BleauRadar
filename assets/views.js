@@ -472,7 +472,7 @@
     const closed = localStorage.getItem('br-brief-closed') === T;
     el.innerHTML = '<details class="brief"' + (closed ? '' : ' open') + '><summary><span class="eyebrow">Today at the desk</span><b>' + esc(BR.fmtDay(T)) + '</b>' +
       (hol ? '<em>' + esc(hol) + '</em>' : '') + '<span class="bsum">' + esc(wxs) + fb.length + ' at Fontainebleau · ' + big.length + ' big crowd' + (big.length === 1 ? '' : 's') +
-      ' in town</span><button type="button" class="btn sm" id="brief-print">' + icon('print') + ' Print</button></summary>' +
+      ' in town</span><button type="button" class="btn sm" id="brief-copy">' + icon('copy') + ' Copy</button><button type="button" class="btn sm" id="brief-print">' + icon('print') + ' Print</button></summary>' +
       '<div class="bwx">' + (wx || '<span class="muted">Las Vegas weather loading…</span>') + '</div>' +
       (tips.length ? '<div class="btips">' + tips.map(t => '<p>' + t + '</p>').join('') + '</div>' : '') +
       '<div class="bgrid">' +
@@ -491,6 +491,19 @@
       '</div></details>';
     const d = el.querySelector('details');
     d.addEventListener('toggle', () => { if (d.open) localStorage.removeItem('br-brief-closed'); else localStorage.setItem('br-brief-closed', T); });
+    // Copy: the briefing as plain text for the team chat or an email
+    el.querySelector('#brief-copy').addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation(); d.open = true;
+      const sp = x => x.innerText.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, ' · ').trim();
+      const L = ['Today at the desk · ' + BR.fmtDay(BR.today())], wx = el.querySelector('.bwx'), tp = el.querySelector('.btips');
+      if (wx) L.push(sp(wx)); if (tp) L.push(sp(tp));
+      el.querySelectorAll('.bx').forEach(bx => {
+        const h = bx.querySelector('h5'), rows = [...bx.querySelectorAll('li')].map(li => '• ' + sp(li)), tr = [...bx.querySelectorAll('.trend')].map(a => a.textContent.trim());
+        if (!rows.length && !tr.length) return;
+        L.push('', h ? h.textContent.trim().toUpperCase() : ''); L.push(...rows); if (tr.length) L.push(tr.join(' · '));
+      });
+      BR.copyOut(L.join('\n'), 'Briefing copied: paste it into the team chat or an email');
+    });
     el.querySelector('#brief-print').addEventListener('click', e => {
       e.preventDefault(); e.stopPropagation(); d.open = true;
       document.body.classList.add('printing-brief');

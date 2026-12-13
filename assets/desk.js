@@ -158,6 +158,7 @@
       '<textarea class="copybox" readonly rows="12">' + esc(txt) + '</textarea>', 'small');
     const ta = $('.copybox'); if (ta) { ta.focus(); ta.select(); }
   }
+  BR.copyOut = (txt, ok) => copy(txt, ok);      // the briefing's Copy uses it
   async function copy(txt, ok) {
     try { await navigator.clipboard.writeText(txt); BR.toast(ok); } catch (e) { copyBox(txt, txt.split('\n')[0]); }
   }
