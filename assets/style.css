@@ -573,7 +573,8 @@ body.rs-open { overflow: hidden; }
 .gt-links a { color: var(--blue); font-weight: 700; }
 @media (max-width: 900px) { .gt-grid { grid-template-columns: 1fr; } .tn-rows { grid-template-columns: 1fr; } .rs-acts .btn { height: 34px; padding: 0 10px; } }
 @media (max-width: 600px) { .quick { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; margin-left: -4px; margin-right: -4px; } .quick-h { display: none; }
-  .rs-acts { justify-content: flex-start; } }
+  .rs-acts { flex-wrap: nowrap; gap: 6px; } .rs-acts .btn { font-size: 0; gap: 0; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 20px; }
+  .rs-acts .btn .i { width: 16px; height: 16px; } }
 
 @media (max-width: 1180px) {
   .glance { grid-template-columns: repeat(4, 1fr); }
