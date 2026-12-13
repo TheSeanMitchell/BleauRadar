@@ -1019,6 +1019,8 @@ def vegas_news(prior_items):
                 break
         if dup:
             continue
+        if tab == "Openings & Closings" and re.search(r"registration|deadline|applications?|voting|nominations?|entries|polls?", t, re.I):
+            tab = "More Vegas"        # "Early bird registration closes Dec 25" is not a closing
         item = {"t": t, "u": link, "s": src, "ts": int(ts), "tab": tab}
         if fb:
             item["fb"] = 1

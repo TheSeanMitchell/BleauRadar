@@ -86,7 +86,7 @@
     BR.curByDay = new Map();
     BR.cur.forEach(o => { if (!BR.curByDay.has(o.d)) BR.curByDay.set(o.d, []); BR.curByDay.get(o.d).push(o); });
     syncFinder();
-    BR.renderSummary(); BR.renderGlance(); BR.renderRows(); BR.renderCalendar();
+    BR.renderSummary(); BR.renderBrief(); BR.renderGlance(); BR.renderRows(); BR.renderCalendar();
     BR.renderEnt(); BR.renderAdults(); BR.renderAttr(); BR.renderDining(); BR.renderDowntown(); BR.renderResorts();
   };
 
@@ -563,7 +563,7 @@
   async function weather() {
     try {
       const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=36.1372&longitude=-115.1601&current=temperature_2m,weather_code,wind_speed_10m' +
-        '&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph' +
+        '&daily=weather_code,sunset,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph' +
         '&timezone=America%2FLos_Angeles&forecast_days=7');
       if (!r.ok) throw new Error('weather ' + r.status);
       BR.WX = await r.json();
@@ -571,6 +571,7 @@
       $('#wx-now').innerHTML = BR.icon(code[0]) + '<b>' + Math.round(c.temperature_2m) + '°</b><span>' + esc(code[1]) + '</span>';
       $('#wx-now').title = 'Las Vegas now · wind ' + Math.round(c.wind_speed_10m || 0) + ' mph';
       const s = $('#wx-strip'); if (s) s.innerHTML = BR.wxStrip();
+      BR.renderBrief();
       if (BR.diffDays(BR.F.from, BR.F.to) < 10) BR.renderCalendar();
     } catch (e) { $('#wx-now').innerHTML = ''; }
   }

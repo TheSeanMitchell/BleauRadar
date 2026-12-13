@@ -395,6 +395,64 @@
       '<div class="scroller">' + (fresh.map(BR.showCard).join('') || empty('Nothing new since the last refreshes. New listings appear here automatically.')) + '</div>';
   };
 
+  /* ---------- today at the desk: the shift briefing ---------- */
+  // One card for the start of a shift, always about today in Las Vegas (not the guest's dates): the weather and the
+  // sunset, tonight at Fontainebleau, the big crowds in town (traffic and cars), what to book first, the hotel's own
+  // offers, the news to know and what Nevada is searching. Closed, it stays closed for the rest of the day.
+  const BIG_RX = /allegiant stadium|t-mobile arena|thomas & mack|mgm grand garden|michelob ultra arena|orleans arena|las vegas ballpark|motor speedway|lee'?s family forum|\bsphere\b/i;
+  const NEED_RX = /^(Fontainebleau|Openings & Closings|City & Travel|Pop-ups & Limited|Deals & Promos)$/;
+  const clock12 = hm => { const h = +hm.slice(0, 2), m = hm.slice(3, 5); return ((h + 11) % 12 + 1) + ':' + m + (h < 12 ? ' AM' : ' PM'); };
+  BR.renderBrief = function () {
+    const el = $('#brief'); if (!el || !BR.occ) return;
+    const T = BR.today(), now = Date.now() / 1000, seen = new Set();
+    const uniq = o => { const k = (o.k || o.t) + '|' + (o.v || ''); if (seen.has(k)) return false; seen.add(k); return true; };
+    const all = BR.occ.filter(o => o.d === T);
+    const fb = all.filter(o => o.fb).sort(BR.byTime).filter(uniq);
+    const big = all.filter(o => o.tm && !o.ongoing && BIG_RX.test(o.v || '') && !(/\bsphere\b/i.test(o.v || '') && o.cat !== 'concert')).sort(BR.byTime).filter(uniq);
+    const hot = all.filter(o => o.level >= 3 && !o.fb).sort((a, b) => (b.score - a.score) || BR.byTime(a, b)).filter(uniq).slice(0, 6);
+    const row = o => '<li data-open="o:' + o.id + '" tabindex="0"><span class="bt">' + BR.timeHtml(o) + '</span><span><b>' + esc(o.t) + '</b><small>' +
+      esc((o.v || '') + (evWhere(o) && evWhere(o) !== o.v ? ' · ' + evWhere(o) : '')) + '</small></span></li>';
+    const list = (arr, none) => arr.length ? '<ul class="bl">' + arr.map(row).join('') + '</ul>' : '<p class="muted sm">' + none + '</p>';
+    const box = (title, body, cls) => '<div class="bx' + (cls ? ' ' + cls : '') + '"><h5>' + title + '</h5>' + body + '</div>';
+    const W = BR.WX && BR.WX.daily, i = W ? W.time.indexOf(T) : -1;
+    let wx = '', wxs = '';
+    if (i >= 0) {
+      const c = BR.wxCode(W.weather_code[i]), cur = BR.WX.current || {}, ss = (W.sunset || [])[i] || '', gust = Math.round((W.wind_gusts_10m_max || [])[i] || 0);
+      const hl = Math.round(W.temperature_2m_max[i]) + '° / ' + Math.round(W.temperature_2m_min[i]) + '°';
+      wx = icon(c[0]) + '<b>' + hl + '</b> ' + esc(c[1]) + (cur.temperature_2m != null ? ' · now ' + Math.round(cur.temperature_2m) + '°' : '') +
+        (ss ? ' · sunset ' + clock12(ss.slice(11, 16)) : '') + (gust >= 35 ? ' · <span class="warn">gusts to ' + gust + ' mph: rooftops, pool decks and helicopter tours may pause</span>' : '');
+      wxs = hl + ' ' + c[1] + (ss ? ' · sunset ' + clock12(ss.slice(11, 16)) : '') + ' · ';
+    }
+    const N = (BR.D.news && BR.D.news.items) || [];
+    const need = N.filter(x => x.ts > now - 2 * 86400 && (x.fb || NEED_RX.test(x.tab || ''))).sort((a, b) => (b.fb || 0) - (a.fb || 0) || b.ts - a.ts).slice(0, 6);
+    const tips = BR.deskTips(T, T), hol = BR.holiday(T), offers = BR.offerList(5), trends = BR.trendChips(10);
+    const closed = localStorage.getItem('br-brief-closed') === T;
+    el.innerHTML = '<details class="brief"' + (closed ? '' : ' open') + '><summary><span class="eyebrow">Today at the desk</span><b>' + esc(BR.fmtDay(T)) + '</b>' +
+      (hol ? '<em>' + esc(hol) + '</em>' : '') + '<span class="bsum">' + esc(wxs) + fb.length + ' at Fontainebleau · ' + big.length + ' big crowd' + (big.length === 1 ? '' : 's') +
+      ' in town</span><button type="button" class="btn sm" id="brief-print">' + icon('print') + ' Print</button></summary>' +
+      '<div class="bwx">' + (wx || '<span class="muted">Las Vegas weather loading…</span>') + '</div>' +
+      (tips.length ? '<div class="btips">' + tips.map(t => '<p>' + t + '</p>').join('') + '</div>' : '') +
+      '<div class="bgrid">' +
+      box(icon('star') + ' Tonight at Fontainebleau', list(fb, 'Nothing listed at Fontainebleau today.'), 'fbx') +
+      box('Big crowds in town · traffic', list(big, 'No stadium or arena events today.') + (big.length ? '<p class="fine">Expect heavy traffic and surge prices near these venues for about two hours before and after: book cars early.</p>' : '')) +
+      box('Book first · high sell-out risk today', list(hot, 'Nothing with a high sell-out risk today.')) +
+      box('Fontainebleau offers', offers ? '<ul class="offers">' + offers + '</ul>' : '<p class="muted sm">No offers loaded yet.</p>') +
+      box('News to know · last 48 hours', need.length ? '<ul class="bn">' + need.map(x => '<li><a href="' + esc(safeUrl(x.u)) + '" target="_blank" rel="noopener noreferrer">' +
+        (x.fb ? icon('star') + ' ' : '') + esc(x.t) + '</a><small>' + esc(x.s || '') + ' · ' + ago(x.ts) + ' · ' + esc(x.tab || '') + '</small></li>').join('') + '</ul>' :
+        '<p class="muted sm">Nothing new in the last 48 hours.</p>') +
+      box('Trending in Nevada searches', trends ? '<div class="trends">' + trends + '</div><p class="fine">What people here are searching now: tap one for its top story.</p>' : '<p class="muted sm">No trends loaded yet.</p>') +
+      '</div></details>';
+    const d = el.querySelector('details');
+    d.addEventListener('toggle', () => { if (d.open) localStorage.removeItem('br-brief-closed'); else localStorage.setItem('br-brief-closed', T); });
+    el.querySelector('#brief-print').addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation(); d.open = true;
+      document.body.classList.add('printing-brief');
+      const done = () => { document.body.classList.remove('printing-brief'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      setTimeout(() => window.print(), 60);
+    });
+  };
+
   /* ---------- calendar ---------- */
   function monthGrid(m1) {
     const F = BR.F, T = BR.today(), last = BR.monthEnd(m1);
@@ -587,7 +645,7 @@
     BR.renderPulse();
   };
   // Above the news: Fontainebleau's own offers (the hotel's promotions) and what Nevada is searching right now.
-  BR.offerList = () => ((BR.D.news && BR.D.news.offers) || []).map(o => '<li><a href="' + esc(safeUrl(o.u)) +
+  BR.offerList = (max) => ((BR.D.news && BR.D.news.offers) || []).slice(0, max || 99).map(o => '<li><a href="' + esc(safeUrl(o.u)) +
     '" target="_blank" rel="noopener noreferrer"><b>' + esc(o.n) + '</b>' + (o.h ? '<span> · ' + esc(o.h) + '</span>' : '') + '</a></li>').join('');
   BR.trendChips = (max) => ((BR.D.news && BR.D.news.trends) || []).slice().sort((a, b) => (b.v || 0) - (a.v || 0)).slice(0, max || 14).map(t => {
     const n = (t.news || [])[0];
