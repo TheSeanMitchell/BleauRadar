@@ -344,6 +344,8 @@
     closeSearch(); if (!$('#modal').hidden) BR.closeModal();
     if (q === '@tonight') { BR.tonight(); return; }
     if (q === '@open') { BR.openNowSheet(); return; }
+    // "open now", "what's open", "restaurants open now": the Open now list ("open" alone and "now open" stay searches for new openings)
+    if (/^(?:(?:what['’]?s|whats|what is|who['’]?s|anything|places?|restaurants?|food|bars?|kitchens?)\s+)?open(?:\s+right)?\s+now\??$|^(?:what['’]?s|whats|what is|who['’]?s|anything)\s+open\??$/i.test(q)) { $('#q').value = ''; BR.openNowSheet(); return; }
     const guest = q.indexOf('@g:') === 0 ? q.slice(3) : '';
     let label = guest ? (BR.GUEST_LABEL[guest] || guest) : q;
     $('#q').value = guest ? '' : q;
