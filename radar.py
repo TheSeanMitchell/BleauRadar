@@ -252,11 +252,26 @@ def parse_ics(text):
                 continue
             k, v = line.split(":", 1)
             name = k.split(";")[0].upper()
-            if name in ("SUMMARY", "DTSTART", "DTEND", "URL", "LOCATION", "CATEGORIES", "UID"):
+            if name in ("SUMMARY", "DTSTART", "DTEND", "URL", "LOCATION", "CATEGORIES", "UID", "DESCRIPTION"):
                 ev[name] = v.strip()
         if ev.get("SUMMARY") and ev.get("DTSTART"):
             out.append(ev)
     return out
+
+
+def clean_desc(s, limit=320):
+    """A listing's own words, one or two plain sentences: no markup, links, hashtags or "buy tickets" lines."""
+    s = htmllib.unescape(re.sub(r"<[^>]+>", " ", s or ""))
+    s = re.sub(r"https?://\S+|www\.\S+|#\w+", " ", s)
+    s = re.sub(r"(?i)\b(buy|get|purchase) (your )?tickets?\b[^.]*\.?|\bclick here\b[^.]*\.?|\bfor more (info|information)\b[^.]*\.?", " ", s)
+    s = re.sub(r"\s+", " ", s).strip(" -–—·|")
+    if len(s) < 25:
+        return ""
+    if len(s) > limit:
+        cut = s[:limit]
+        stop = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+        s = cut[:stop + 1] if stop > 60 else cut.rsplit(" ", 1)[0] + "…"
+    return s
 
 
 def _ics_dt(v):
@@ -323,6 +338,9 @@ def fb_calendar():
                  "fb": 1}
             if cats:
                 e["cat"] = cats[:60]
+            desc = clean_desc(_ics_unescape(ev.get("DESCRIPTION", "")))
+            if desc:
+                e["desc"] = desc          # "Holiday Sweets" alone says nothing: the calendar's own line says what and where
             if end_ts and end_ts - ts > 36 * 3600:
                 e["end"] = end_ts
             out.append(e)
@@ -411,11 +429,142 @@ def v4l_calendar():
                 e["free"] = 1
             if cats:
                 e["cat"] = cats[:60]
+            desc = clean_desc(ev.get("excerpt") or ev.get("description") or "")
+            if desc:
+                e["desc"] = desc
             out.append(e)
         if page >= int(j.get("total_pages") or 1):
             break
         time.sleep(0.5)
     STATS["Vegas4Locals"] = len(out)
+    return out
+
+
+# ───────────────────────── 1c. Vegas.com: every show it sells, with its description, rating, price and showtimes ──
+# The desk books a lot through Vegas.com. Each show page carries schema.org data: a one-line description, the star rating
+# and review count, the lowest price, an FAQ (what to expect, run time, ages, where) and the next performances.
+# The show list is read once a day; each run re-reads the shows read longest ago (about a day and a half for all of them).
+VC_LIST = "https://www.vegas.com/shows/"
+VC_PER_RUN = 45
+VC_GROUP = {"adult": "adult", "comedy": "comedy", "concerts": "concert", "magic": "show", "cirque-du-soleil": "show",
+            "production": "show", "tribute": "show", "family": "show", "headliners": "headliner", "variety": "show"}
+
+
+def _faq(ld, rx):
+    for q in ld:
+        if re.search(rx, q.get("name") or "", re.I):
+            a = (q.get("acceptedAnswer") or {}).get("text") or ""
+            return clean_desc(a, 420)
+    return ""
+
+
+def vc_show(u):
+    page = fetch(u, timeout=30)
+    prod, faq = None, []
+    for block in re.findall(r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', page, re.S):
+        try:
+            j = json.loads(block)
+        except Exception:
+            continue
+        for it in (j if isinstance(j, list) else j.get("@graph") or [j]):
+            if not isinstance(it, dict):
+                continue
+            if it.get("@type") == "Product" and not prod:
+                prod = it
+            elif it.get("@type") == "FAQPage":
+                faq = it.get("mainEntity") or []
+    if not prod:
+        return None
+    info = {"n": htmllib.unescape(prod.get("name") or "").strip(), "at": NOW}
+    about = _faq(faq, r"what (should|can) (i|you|we) expect|what is .* about") or clean_desc(prod.get("description") or "", 420)
+    if about:
+        info["d"] = about
+    rt = prod.get("aggregateRating") or {}
+    if rt.get("ratingValue") and int(rt.get("reviewCount") or 0) >= 5:
+        info["r"], info["rc"] = round(float(rt["ratingValue"]), 1), int(rt["reviewCount"])
+    off = prod.get("offers") or {}
+    if isinstance(off, list):
+        off = off[0] if off else {}
+    price = off.get("price") or off.get("lowPrice")
+    if price:
+        try:
+            info["p"] = int(round(float(price)))
+        except (TypeError, ValueError):
+            pass
+    run = _faq(faq, r"how long")
+    m = re.search(r"(\d{2,3})\s*(?:-|to)?\s*(?:\d{2,3})?\s*minutes|(\d(?:\.\d)?)\s*hours?", run or "", re.I)
+    if m:
+        info["len"] = (m.group(1) + " min") if m.group(1) else (m.group(2) + " hr")
+    age = _faq(faq, r"\bage|kids|children|minimum")
+    m = re.search(r"\b(\d{1,2})\s*(?:\+|and (?:over|older|up)|years? (?:of age )?(?:and|or) (?:older|over|up))", age or "", re.I)
+    if m:
+        info["age"] = m.group(1) + "+"
+    elif re.search(r"all ages|family[- ]friendly|any age", age or "", re.I):
+        info["age"] = "All ages"
+    evs, venue = [], ""
+    for ev in prod.get("event") or []:
+        if not isinstance(ev, dict):
+            continue
+        loc = ev.get("location") or {}
+        venue = venue or htmllib.unescape(loc.get("name") or "").strip()
+        sm = re.match(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})", ev.get("startDate") or "")
+        if sm:
+            evs.append([int(x) for x in sm.groups()])
+    if venue:
+        info["v"] = venue[:90]
+    info["ev"] = sorted(evs)[:80]
+    return info
+
+
+def vegascom(prior):
+    out = {"updated": int(prior.get("updated") or 0), "src": VC_LIST, "shows": list(prior.get("shows") or []),
+           "info": dict(prior.get("info") or {})}
+    if NOW - out["updated"] > 20 * 3600 or len(out["shows"]) < 100:
+        try:
+            page = fetch(VC_LIST, timeout=40)
+            urls = sorted(set(re.findall(r'https://www\.vegas\.com/shows/[a-z0-9-]+/[a-z0-9-]+/', page)))
+            if len(urls) >= 100:          # a short or broken read keeps yesterday's list
+                out["shows"], out["updated"] = urls, NOW
+        except Exception as e:
+            ERRORS["Vegas.com show list"] = str(e)[:140]
+    live = set(out["shows"])
+    out["info"] = {u: v for u, v in out["info"].items() if u in live}
+    todo = sorted(out["shows"], key=lambda u: (out["info"].get(u) or {}).get("at", 0))[:VC_PER_RUN]
+
+    def one(u):
+        try:
+            return u, vc_show(u)
+        except Exception:
+            return u, None
+    got = 0
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        for u, info in ex.map(one, todo):
+            if info:
+                out["info"][u] = info
+                got += 1
+    STATS["Vegas.com shows read"] = "%d this run, %d of %d on file" % (got, len(out["info"]), len(out["shows"]))
+    return out
+
+
+def vc_events(vc):
+    """Vegas.com's dated performances as listings (merged with the other sources' copies of the same show)."""
+    out, last = [], lv_date_of(NOW + 75 * 86400)
+    for u, info in (vc.get("info") or {}).items():
+        name, venue = info.get("n") or "", info.get("v") or ""
+        if not name or not venue:
+            continue
+        grp = VC_GROUP.get(u.split("/shows/")[1].split("/")[0], "show")
+        for y, mo, d, hh, mi in info.get("ev") or []:
+            date = "%04d-%02d-%02d" % (y, mo, d)
+            ts = pp.lv_ts(y, mo, d, hh, mi)
+            if ts < NOW - 43200 or date > last:
+                continue
+            e = {"t": name[:110], "v": venue, "d": date, "tm": pp._clock(hh, mi), "ts": ts, "ty": "theater",
+                 "gr": grp, "u": u, "src": "Vegas.com", "vc": u}
+            if info.get("d"):
+                e["desc"] = info["d"]
+            out.append(e)
+    STATS["Vegas.com performances"] = len(out)
     return out
 
 
@@ -519,12 +668,12 @@ def from_pp(e):
     return o
 
 
-SRC_RANK = {"Fontainebleau Las Vegas": 0, "Concerts.Vegas": 2, "Ticketmaster": 3, "Vegas4Locals": 4}
+SRC_RANK = {"Fontainebleau Las Vegas": 0, "Concerts.Vegas": 2, "Ticketmaster": 3, "Vegas4Locals": 4, "Vegas.com": 5}
 
 
 def _absorb(base, other):
     """Fold a duplicate into the entry we keep."""
-    for k in ("tmu", "pr", "img", "st", "genre", "vu", "cat", "end", "dl"):
+    for k in ("tmu", "pr", "img", "st", "genre", "vu", "cat", "end", "dl", "desc", "vc"):
         if other.get(k) and not base.get(k):
             base[k] = other[k]
     if other.get("tm") and not base.get("tm"):
@@ -649,6 +798,23 @@ NEWS_QUERIES = [
     ("FOX5", 'site:fox5vegas.com (entertainment OR restaurant OR casino OR Strip OR events)', True),
     ("8 News Now", 'site:8newsnow.com (entertainment OR restaurant OR casino OR Strip OR events)', True),
     ("KTNV", 'site:ktnv.com (entertainment OR restaurant OR casino OR Strip OR events)', True),
+    # the desk's list of local sites (13 Dec 2026): those with no feed of their own are read through Google News
+    ("Eater", 'site:eater.com "Las Vegas"', False),
+    ("KNPR", 'site:knpr.org (Las Vegas OR Strip OR casino OR restaurant OR show OR events)', True),
+    ("Desert Companion", 'site:knpr.org "Desert Companion"', True),
+    ("Neon (Review-Journal)", 'site:reviewjournal.com/entertainment', True),
+    ("Vegas Magazine", 'site:vegasmagazine.com', True),
+    ("VegasNews.com", 'site:vegasnews.com', True),
+    ("Nevada Independent", 'site:thenevadaindependent.com "Las Vegas" (Strip OR casino OR tourism OR resort OR stadium)', False),
+    ("BroadwayWorld", 'site:broadwayworld.com "Las Vegas"', False),
+    ("Thrillist", 'site:thrillist.com "Las Vegas"', False),
+    ("Travel + Leisure", 'site:travelandleisure.com "Las Vegas"', False),
+    ("Conde Nast Traveler", 'site:cntraveler.com "Las Vegas"', False),
+    ("Visit Las Vegas", 'site:visitlasvegas.com OR site:lvcva.com', True),
+    ("World Casino Directory", 'site:worldcasinodirectory.com "Las Vegas"', False),
+    ("Electronic Vegas", 'site:electronic.vegas', True),
+    ("Las Vegas Locally", 'site:lasvegaslocally.com', True),
+    ("Fremont Street", '"Fremont Street Experience" OR "Downtown Las Vegas" (concert OR event OR opens OR festival)', False),
 ]
 
 # Local newsrooms' own feeds: every story, not only what Google News picks (label, RSS address, local outlet?)
@@ -659,6 +825,16 @@ NEWS_FEEDS = [
     ("KTNV", "https://www.ktnv.com/index.rss", True),
     ("Vital Vegas", "https://www.casino.org/vitalvegas/feed/", True),
     ("Casino.org", "https://www.casino.org/news/feed/", False),
+    # each checked 13 Dec 2026 to answer with fresh stories
+    ("News 3 Las Vegas", "https://news3lv.com/news/local.rss", True),
+    ("Top of Las Vegas", "https://topoflasvegas.com/feed/", True),            # restaurant and show openings and closings
+    ("VegasNews.com", "https://www.vegasnews.com/feed/", True),
+    ("Las Vegas Then and Now", "https://lasvegasthenandnow.com/feed/", True),
+    ("Vegas Advantage", "https://vegasadvantage.com/feed/", True),
+    ("Electronic Vegas", "https://electronic.vegas/feed/", True),
+    ("The Nevada Independent", "https://thenevadaindependent.com/feed", False),
+    ("Nevada Current", "https://nevadacurrent.com/feed/", False),
+    ("Review-Journal", "https://www.reviewjournal.com/feed/", True),
 ]
 SPANISH = set("un una en el los del para con que por inaugura celebra anuncia nuevo nueva est\u00e1 m\u00e1s a\u00f1o".split())
 
@@ -824,7 +1000,12 @@ def mark_new(events, seen):
     inside the reading window."""
     since = int(seen.get("__since2__") or NOW)
     srcs = seen.get("__src__") or {}
-    old, fresh = NOW - 6 * 86400, []
+    # "quiet" keys (never announced) sit 30 days back, outside every "new" window; the first build marked them 6 days back
+    old, fresh = NOW - 30 * 86400, []
+    if not seen.get("__quiet30__"):
+        for k, v in list(seen.items()):
+            if k.startswith("2|") and isinstance(v, (int, float)) and v < since:
+                seen[k] = since - 30 * 86400
     key = lambda e: "2|%s|%s|%s" % (norm(e["t"])[:40], norm(e["v"])[:20], e["d"])
     for e in events:
         e.pop("new", None)            # a kept-over listing must not carry an old flag
@@ -832,7 +1013,9 @@ def mark_new(events, seen):
         srcs.setdefault(src, NOW)
         k = key(e)
         if k not in seen:
-            quiet = e["ts"] > NOW + 170 * 86400 or srcs[src] > NOW - 12 * 3600 or since > NOW - 3600
+            # Vegas.com lists each show's next few dozen performances, so its far end moves every day: never an announcement
+            quiet = (e["ts"] > NOW + 170 * 86400 or srcs[src] > NOW - 12 * 3600 or since > NOW - 3600
+                     or src == "Vegas.com")
             seen[k] = old if quiet else NOW
             if not quiet:
                 fresh.append(k)
@@ -840,11 +1023,15 @@ def mark_new(events, seen):
         for k in fresh:
             seen[k] = old
     for e in events:
-        if seen.get(key(e), 0) > NOW - 5 * 86400:
+        first = seen.get(key(e), 0)
+        if first > NOW - 5 * 86400:
             e["new"] = 1
+        if first > NOW - 8 * 86400:
+            e["fs"] = int(first)          # first listed: the on-sale board ranks the last 7 days' biggest announcements
     STATS["just announced"] = sum(1 for e in events if e.get("new"))
+    STATS["listed in the last 7 days"] = sum(1 for e in events if e.get("fs", 0) > NOW - 7 * 86400)
     seen = {k: v for k, v in seen.items() if k.startswith("2|") and isinstance(v, (int, float)) and v > NOW - 400 * 86400}
-    seen["__since2__"], seen["__src__"] = since, srcs
+    seen["__since2__"], seen["__src__"], seen["__quiet30__"] = since, srcs, 1
     return seen
 
 
@@ -904,13 +1091,15 @@ def main():
         return got + keep
     fbev = last_good("Fontainebleau Las Vegas", fbev, "Fontainebleau calendar")
     v4l = last_good("Vegas4Locals", v4l, "Vegas4Locals")
-    log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d, Vegas4Locals %d"
-        % (len(vg), len(cur), len(fests), len(fbev), len(tmev), len(v4l)))
+    vc = safe("Vegas.com", lambda: vegascom(load_json("vegascom.json", {})), None)
+    vcev = safe("Vegas.com performances", lambda: vc_events(vc), []) if vc else []
+    log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d, Vegas4Locals %d, Vegas.com %d"
+        % (len(vg), len(cur), len(fests), len(fbev), len(tmev), len(v4l), len(vcev)))
 
     pp_list = [e for e in vg + cur + fests if e.get("region", "vegas") == "vegas"]
     safe("ticket marks", lambda: pp.lv_ticket_marks(pp_list), None)
     work_skip = re.compile(r"\bmidget|\bavn\b|adult film|\bporn|\bxxx\b|strip club|gentlem[ae]n'?s club", re.I)
-    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l if not work_skip.search(e.get("t") or "")])
+    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev if not work_skip.search(e.get("t") or "")])
     events = [e for e in events if max(e["ts"], e.get("end", 0)) >= NOW - 43200
               and e["ts"] <= NOW + HORIZON_DAYS * 86400]
 
@@ -925,7 +1114,8 @@ def main():
         if not nm or nm in generic:               # a headline with no act in it ("TICKETS ON SALE FOR ...") is not an alert
             continue
         k = (nm[:30], a.get("onsale_date"), a.get("kind"))
-        if k in keys or not a.get("onsale_ts") or a["onsale_ts"] < NOW - 86400:
+        # kept a week after it goes on sale: the board shows the last 7 days as well as the next 7
+        if k in keys or not a.get("onsale_ts") or a["onsale_ts"] < NOW - 7 * 86400:
             continue
         keys.add(k)
         allsale.append(a)
@@ -958,6 +1148,14 @@ def main():
     else:
         log("[KEEP] no news passed - news.json left unchanged")
     write_json("seen.json", seen)
+    if vc and len(vc.get("shows") or []) >= 100:          # one show per line: small diffs
+        path = os.path.join(DATA, "vegascom.json")
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            f.write('{"updated":%d,"src":%s,\n"shows":%s,\n"info":{\n' % (vc["updated"], json.dumps(vc["src"]), json.dumps(vc["shows"])))
+            f.write(",\n".join(json.dumps(u) + ":" + json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+                               for u, v in sorted(vc["info"].items())))
+            f.write("\n}}\n")
+        os.replace(path + ".tmp", path)
 
     def within(days):
         return sum(1 for e in events if e["ts"] <= NOW + days * 86400)

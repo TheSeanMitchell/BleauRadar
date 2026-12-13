@@ -2,9 +2,13 @@ name: Refresh the listings
 
 on:
   schedule:
-    # Six times a day (UTC). In Las Vegas winter time: midnight, 5 AM, 9 AM, noon, 5 PM and 9 PM.
-    # Seven minutes past the hour: GitHub delays or drops scheduled runs at the top of the hour when it is busy.
-    - cron: '7 1,5,8,13,17,20 * * *'
+    # Six times a day (UTC). In Las Vegas winter time: about midnight, 5 AM, 9 AM, noon, 5 PM and 9 PM,
+    # plus two spare runs (about 7:50 AM and 7:50 PM) in case GitHub skips one.
+    # Off the hour: GitHub delays or drops scheduled runs at the top of the hour when it is busy.
+    # 13 Dec 2026: the first schedule never fired on this new repository (every run so far came from a push);
+    # changing the times registers it again.
+    - cron: '23 1,5,8,13,17,20 * * *'
+    - cron: '53 3,15 * * *'
   workflow_dispatch:        # "Run workflow" button on the Actions tab
   push:
     branches: [ main ]
@@ -42,7 +46,7 @@ jobs:
         run: |
           git config user.name  "Mitchell Sean Vasseur"
           git config user.email "TheSeanMitchell@users.noreply.github.com"
-          git add data/events.json data/news.json data/health.json data/seen.json data/cv_cache.json
+          git add data/events.json data/news.json data/health.json data/seen.json data/cv_cache.json data/vegascom.json
           if git diff --cached --quiet; then
             echo "Nothing changed."
             exit 0

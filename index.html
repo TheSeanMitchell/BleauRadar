@@ -59,7 +59,7 @@
     </a>
     <div class="search" role="search">
       <svg class="i" aria-hidden="true"><use href="#i-search"></use></svg>
-      <input id="q" type="search" placeholder="Search shows, venues, restaurants, activities…" autocomplete="off" aria-label="Search everything">
+      <input id="q" type="search" placeholder="Ask anything: steak, brunch, burlesque, kids, rooftop, a show or a name…" autocomplete="off" aria-label="Search everything">
       <div id="qres" class="qres" hidden></div>
     </div>
     <div class="top-meta">
@@ -70,7 +70,7 @@
     </div>
   </div>
   <nav class="secnav" aria-label="Sections">
-    <a href="#overview">Overview</a><a href="#calendar">Calendar</a><a href="#guide">Show Guide</a><a href="#entertainment">Entertainment</a><a href="#attractions">Activities</a><a href="#adults" class="adult-link">Adults Only</a><a href="#dining">Dining</a><a href="#resorts">Resorts</a><a href="#news">Vegas News</a><a href="#onsale">On Sale Soon</a>
+    <a href="#overview">Overview</a><a href="#calendar">Calendar</a><a href="#guide">Show Guide</a><a href="#entertainment">Entertainment</a><a href="#attractions">Activities</a><a href="#adults" class="adult-link">Adults Only</a><a href="#dining">Dining</a><a href="#downtown">Downtown</a><a href="#resorts">Resorts</a><a href="#news">Vegas News</a><a href="#onsale">On Sale</a>
   </nav>
 </header>
 
@@ -191,6 +191,13 @@
     </div>
   </section>
 
+  <section class="sec dt" id="downtown">
+    <div class="wrap">
+      <div class="sec-h"><div><div class="eyebrow">Off the Strip · Downtown Las Vegas</div><h2>Fremont Street &amp; Downtown</h2><p class="sec-sub" id="dt-sub"></p></div></div>
+      <div id="dt-body"></div>
+    </div>
+  </section>
+
   <section class="sec alt" id="resorts">
     <div class="wrap">
       <div class="sec-h"><div><div class="eyebrow">Resorts &amp; venues</div><h2>Every resort, arena and showroom</h2><p class="sec-sub" id="resort-sub"></p></div></div>
@@ -208,7 +215,7 @@
 
   <section class="sec alt" id="onsale">
     <div class="wrap">
-      <div class="sec-h"><div><div class="eyebrow">Going on sale soon</div><h2>On-sale alerts</h2><p class="sec-sub">New Las Vegas shows and their on-sale dates, as they are announced</p></div></div>
+      <div class="sec-h"><div><div class="eyebrow">On sale · the next 7 days and the last 7 days</div><h2>On-sale board</h2><p class="sec-sub">What goes on sale this week, what the sources added this week (biggest first) and the announcements in the Las Vegas news</p></div></div>
       <div id="onsale-body"></div>
     </div>
   </section>
@@ -218,7 +225,7 @@
   <div class="wrap">
     <div class="foot-brand"><svg class="mark" aria-hidden="true"><use href="#i-mark"></use></svg><span>Bleau<em>Radar</em> · Concierge Assist</span></div>
     <p id="foot-data"></p>
-    <p class="fine">A concierge desk prototype: not an official Fontainebleau Las Vegas website. Times, prices and availability change; confirm with the venue before quoting. The sell-out estimate is a guide built from listings, dates and the news, not live inventory. Listings: Concerts.Vegas, the Fontainebleau Las Vegas calendar, Vegas4Locals, No Cover Nightclubs, Wynn Nightlife, Ticketmaster (when connected), Google News and the desk's own show guide and notes. Weather: Open-Meteo.</p>
+    <p class="fine">A concierge desk prototype: not an official Fontainebleau Las Vegas website. Times, prices and availability change; confirm with the venue before quoting. The sell-out estimate is a guide built from listings, dates and the news, not live inventory. Listings: Concerts.Vegas, the Fontainebleau Las Vegas calendar, Vegas.com (show details, run times, ratings and prices), Vegas4Locals, No Cover Nightclubs, Wynn Nightlife, Ticketmaster (when connected) and the desk's own show guide and notes. News: the Review-Journal, Las Vegas Sun, FOX5, 8 News Now, KTNV, News 3, the Nevada Independent, Nevada Current, VegasNews.com, Vegas Magazine, Las Vegas Weekly, Eater Vegas, Top of Las Vegas, Casino.org, CDC Gaming and more through Google News. Weather: Open-Meteo.</p>
   </div>
 </footer>
 
@@ -258,6 +265,7 @@
 </aside>
 
 <div class="modal" id="modal" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-label="Details"><button type="button" class="modal-x" data-act="close" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"></use></svg></button><div id="modal-body"></div></div></div>
+<div class="results" id="results" role="dialog" aria-label="Everything that matches" hidden><div class="rs-card"><div id="results-body"></div></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="print-sheet" id="print-sheet"></div>
 </body>

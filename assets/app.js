@@ -87,52 +87,216 @@
     BR.cur.forEach(o => { if (!BR.curByDay.has(o.d)) BR.curByDay.set(o.d, []); BR.curByDay.get(o.d).push(o); });
     syncFinder();
     BR.renderSummary(); BR.renderGlance(); BR.renderRows(); BR.renderCalendar();
-    BR.renderEnt(); BR.renderAdults(); BR.renderAttr(); BR.renderDining(); BR.renderResorts();
+    BR.renderEnt(); BR.renderAdults(); BR.renderAttr(); BR.renderDining(); BR.renderDowntown(); BR.renderResorts();
   };
 
-  /* ---------- search ---------- */
+  /* ---------- search: anything a guest asks at the desk ---------- */
   const APOS = /[’'‘`]/g;          // "drais" finds Drai's, "gilleys" finds Gilley's
+  // what a guest says → the words the listings use: "steak" finds every steakhouse, "burlesque" every revue, "breakfast" every
+  // café and diner. A word ending in $ must be the whole word ("bar$" is not "barbecue", "spa$" is not "Spanish").
+  const CONCEPTS = [
+    [/^(steaks?|steakhouses?|steak ?house|chophouses?|prime rib|wagyu|ribeye)$/, ['steak', 'chophouse', 'prime rib', 'wagyu', 'porterhouse']],
+    [/^burgers?$/, ['burger']],
+    [/^(seafood|fish|oysters?|lobsters?|crabs?|shellfish|raw bar|shrimp)$/, ['seafood', 'oyster', 'fish$', 'lobster', 'crab', 'raw bar', 'crudo', 'ceviche', 'shrimp', 'sushi']],
+    [/^(sushi|omakase|sashimi|hand ?rolls?)$/, ['sushi', 'omakase', 'handroll', 'sashimi', 'kaiseki']],
+    [/^pizzas?$/, ['pizza']],
+    [/^(italian|pasta)$/, ['italian', 'pasta', 'pizza']],
+    [/^(mexican|tacos?|tex mex|burritos?)$/, ['mexican', 'taco', 'mezcal', 'tequila', 'burrito']],
+    [/^(chinese|dim sum|cantonese|dumplings?|noodles?)$/, ['chinese', 'dim sum', 'cantonese', 'dumpling', 'peking', 'noodle']],
+    [/^asian$/, ['asian', 'chinese', 'japanese', 'thai', 'korean', 'sushi', 'noodle', 'vietnamese']],
+    [/^(japanese|ramen|izakaya)$/, ['japanese', 'sushi', 'ramen', 'izakaya', 'teppanyaki', 'kaiseki', 'robata']],
+    [/^(korean|korean bbq|kbbq)$/, ['korean']],
+    [/^(french|bistro|brasserie)$/, ['french', 'bistro', 'brasserie']],
+    [/^(greek|mediterranean)$/, ['greek', 'mediterranean']],
+    [/^(bbq|barbecue|barbeque|smokehouse)$/, ['bbq', 'barbecue']],
+    [/^(breakfast|pancakes?|eggs?|bagels?|omelets?|omelettes?|diner|waffles?)$/, ['breakfast', 'pancake', 'bagel', 'diner', 'omelet', 'waffle', 'croissant']],
+    [/^brunch$/, ['brunch']],
+    [/^lunch$/, ['lunch']],
+    [/^(dinner|supper)$/, ['dinner', 'supper']],
+    [/^(late|late night|after midnight|24 ?hours?|24 7|open late|midnight|after hours)$/, ['late night', '24 hours', 'after hours']],
+    [/^(coffee|cafes?|espresso|latte)$/, ['coffee', 'cafe', 'espresso', 'bakery']],
+    [/^(desserts?|sweets?|bakery|bakeries|pastry|pastries|cakes?|chocolate|ice cream|gelato|donuts?|doughnuts?|cookies?|candy)$/, ['dessert', 'pastry', 'pastries', 'bakery', 'sweets', 'chocolate', 'ice cream', 'gelato', 'doughnut', 'cake', 'milkshake', 'candy']],
+    [/^(vegan|vegetarian|plant based|gluten free)$/, ['vegan', 'vegetarian', 'plant based', 'gluten free']],
+    [/^(healthy|salads?|smoothies?|juice)$/, ['healthy', 'vegan', 'smoothie', 'salad', 'wellness']],
+    [/^buffets?$/, ['buffet']],
+    [/^(cheap eats|cheap food|budget food|cheap restaurants?|affordable food|quick bites?)$/, ['cheap eats', 'budget eats', 'quick']],
+    [/^(cheap|budget|affordable|inexpensive|value|deals?)$/, ['budget', 'cheap', 'value', 'free$', 'deal']],
+    [/^free$/, ['free$']],
+    [/^(romantic|romance|date|date night|anniversary|proposal|propose|honeymoon)$/, ['romantic', 'romance', 'date night', 'proposal', 'anniversary', 'special occasion']],
+    [/^(kids?|family|families|children|child|all ages|kid friendly|toddlers?)$/, ['family', 'kid', 'children', 'all ages']],
+    [/^(views?|rooftops?|skyline|observation)$/, ['view', 'rooftop', 'skyline', 'observation']],
+    [/^(concerts?|music|live music|bands?|gigs?)$/, ['concert', 'live music', 'symphony', 'orchestra', 'jazz']],
+    [/^(comedy|comedians?|stand ?up|funny|laughs?)$/, ['comedy', 'comedian', 'stand up', 'laugh']],
+    [/^(magic|magicians?|illusions?|illusionists?|mentalists?|mentalism)$/, ['magic', 'magician', 'illusion', 'mentalis']],
+    [/^(burlesque|revues?|strip ?shows?|sexy|male revue|chippendales|showgirls?|topless)$/, ['burlesque', 'revue', 'cabaret', 'topless', 'sexy', 'showgirl', 'chippendales']],
+    [/^(adult|adults|adults only|18|21|grown ups?)$/, ['adults only', 'burlesque', 'revue']],
+    [/^(cirque|acrobats?|acrobatics|cirque du soleil)$/, ['cirque', 'acrobat']],
+    [/^(clubs?|nightclubs?|dancing|djs?|nightlife|party|partying)$/, ['nightclub', 'club$', 'dj$', 'djs$', 'lounge', 'dayclub']],
+    [/^(pools?|dayclubs?|pool party|pool parties|cabanas?)$/, ['pool', 'dayclub', 'cabana']],
+    [/^(spa|spas|massages?|relax|facials?)$/, ['spa$', 'massage', 'wellness']],
+    [/^(shop|shops|shopping|mall|malls|outlets?|stores?|boutiques?)$/, ['shopping', 'shops', 'mall$', 'outlet', 'boutique']],
+    [/^(art|arts|galler(y|ies)|murals?)$/, ['art$', 'arts$', 'gallery', 'museum', 'exhibit', 'mural', 'immersive', 'meow wolf']],
+    [/^(museums?|history|exhibits?|exhibitions?)$/, ['museum', 'exhibit', 'history']],
+    [/^(golf|golfing|driving range|mini golf|putting)$/, ['golf', 'driving range', 'putting']],
+    [/^(helicopters?|grand canyon|hoover dam|day trips?)$/, ['helicopter', 'grand canyon', 'hoover dam', 'day trip']],
+    [/^tours?$/, ['tour$', 'tours$', 'helicopter', 'grand canyon']],
+    [/^(hike|hikes|hiking|outdoors?|nature|desert)$/, ['hiking', 'hike', 'outdoor', 'nature', 'red rock', 'valley of fire', 'canyon']],
+    [/^(thrill|thrills|rides?|roller ?coasters?|coasters?|zip ?lines?|ziplining)$/, ['thrill', 'coaster', 'zipline', 'zip line', 'ride$', 'rides$', 'skyjump']],
+    [/^(sports?|games?|hockey|football|basketball|baseball|boxing|ufc|fights?|nfl|nhl)$/, ['sports', 'hockey', 'football', 'basketball', 'baseball', 'boxing', 'ufc', 'raiders', 'golden knights', 'aces$', 'nfr$', 'rodeo', 'soccer', 'fight']],
+    [/^(weddings?|chapels?|married|marry|vows?|elvis weddings?)$/, ['wedding', 'chapel', 'vow']],
+    [/^(christmas|holidays?|santa|holiday lights|xmas)$/, ['christmas', 'holiday', 'santa', 'lights', 'ice rink', 'winter']],
+    [/^(new years?|new years eve|nye|fireworks|countdown)$/, ['new year', 'nye$', 'countdown', 'firework']],
+    [/^(downtown|fremont|fremont street|old vegas|arts district|fremont east)$/, ['downtown', 'fremont', 'arts district']],
+    [/^(cocktails?|bars?|drinks?|lounges?|mixology)$/, ['cocktail', 'bar$', 'bars$', 'lounge', 'speakeasy', 'tiki', 'mezcal']],
+    [/^(speakeasy|speakeasies|hidden bars?)$/, ['speakeasy', 'hidden']],
+    [/^(wine|wine bars?)$/, ['wine']],
+    [/^(beer|brewery|breweries|pub|pubs)$/, ['beer', 'brewery', 'pub$', 'pubs$']],
+    [/^(sports ?bars?|watch the game|sportsbooks?|game day)$/, ['sportsbook', 'sports bar', 'watch the game']],
+    [/^(fancy|upscale|luxury|vip|fine dining|splurge|michelin)$/, ['luxury', 'vip$', 'tasting menu', 'michelin', 'fine dining', 'celebrity chef']],
+    [/^(quick|fast|grab and go|food court|food hall|quick bites?|snacks?)$/, ['quick', 'food hall', 'cheap eats', 'counter']],
+    [/^(hidden gems?|gems?|locals?|local favou?rites?|off strip|off the strip)$/, ['hidden gem', 'local favorite', 'off strip']],
+    [/^(near|nearby|close by|walk|walking|walkable|near fontainebleau|walking distance)$/, ['walk from fontainebleau']],
+    [/^(shows?|entertainment|productions?)$/, ['show$', 'shows$']],
+    [/^(drag|drag shows?|drag brunch)$/, ['drag$']],
+    [/^(country|western|cowboy|rodeo)$/, ['country', 'western', 'cowboy', 'rodeo', 'nfr$']],
+    [/^(edm|house music|techno|electronic)$/, ['edm$', 'house$', 'dj$', 'electronic']],
+  ];
+  const QSTOP = new Set('a an the for in on at to of and or with best good great top some any place places spot spots something somewhere where what me find get want looking go eat eating drink drinking do things thing please is are there can i we'.split(' '));
+  const WORDS = s => ' ' + BR.fold(s).replace(APOS, '').replace(/[^a-z0-9+]+/g, ' ').trim() + ' ';
+  const SHOWY = new Set(['production', 'cirque', 'magic', 'comedy', 'headliner', 'tribute', 'adult']);
   function buildIndex() {
-    const idx = [];
+    const idx = [], walk = p => BR.walkable && BR.walkable(p) ? ' walk from fontainebleau' : '';
     BR.byKey.forEach((occs, k) => {
       const o = occs[0], best = occs.reduce((a, b) => b.score > a.score ? b : a);
-      idx.push({ type: 'Shows & events', ref: 'k:' + k, t: o.t, fb: !!o.fb, top: !!o.top, score: best.score,
+      const vi = BR.vcInfo(o) || {};
+      idx.push({ type: 'Shows & events', ref: 'k:' + k, k, t: o.t, fb: !!o.fb, top: !!o.top, score: best.score, g: best.g, cat: o.cat,
         sub: BR.venueTxt(o) + ' · next ' + BR.fmtDay(o.d) + (occs.length > 1 ? ' · ' + occs.length + ' dates' : ''),
-        hay: BR.fold([o.t, o.v, o.h, o.prop, BR.catLabel(o.cat), (o.tags || []).join(' '), (o.feat || []).join(' ')].join(' ')) });
+        hs: WORDS([o.t, BR.catLabel(o.cat), SHOWY.has(o.cat) ? 'show' : '', o.ecat, (o.tags || []).join(' '), o.free ? 'free' : ''].join(' ')),
+        hay: WORDS([o.t, o.v, o.h, o.prop, o.area, BR.catLabel(o.cat), SHOWY.has(o.cat) ? 'show' : '', o.ecat, (o.tags || []).join(' '), (o.feat || []).join(' '),
+          o.desc, vi.d, o.note, o.free ? 'free' : '', /18\+|21\+/.test(o.age || '') ? 'adults only' : '', walk(o.prop)].join(' ')) });
     });
     ((BR.D.guide && BR.D.guide.shows) || []).forEach(s => {
       if (BR.byKey.has('g:' + s.id)) return;
-      idx.push({ type: 'Shows & events', ref: 'g:' + s.id, t: s.t, fb: BR.isFBVenue(s.v + ' ' + s.h), top: true, score: 0, sub: s.v + ' · ' + s.h + ' · on the desk guide',
-        hay: BR.fold([s.t, s.v, s.h, (s.tags || []).join(' ')].join(' ')) });
+      idx.push({ type: 'Shows & events', ref: 'g:' + s.id, t: s.t, fb: BR.isFBVenue(s.v + ' ' + s.h), top: true, score: 0, g: s.g, cat: s.cat, sub: s.v + ' · ' + s.h + ' · on the desk guide',
+        hs: WORDS([s.t, BR.catLabel(s.cat), 'show', (s.tags || []).join(' ')].join(' ')), hay: WORDS([s.t, s.v, s.h, BR.catLabel(s.cat), 'show', (s.tags || []).join(' '), s.d].join(' ')) });
     });
-    ((BR.D.attractions && BR.D.attractions.items) || []).forEach(a => idx.push({ type: 'Attractions & activities', ref: 'a:' + a.id, t: a.n, fb: !!a.fb, top: !!a.top,
+    ((BR.D.attractions && BR.D.attractions.items) || []).forEach(a => idx.push({ type: 'Attractions & activities', ref: 'a:' + a.id, t: a.n, fb: !!a.fb, top: !!a.top, g: a.g, x: a,
       sub: [BR.ACAT[a.cat], a.h && a.h !== a.n ? a.h : '', a.area].filter(Boolean).join(' · '),
-      hay: BR.fold([a.n, a.h, a.area, BR.ACAT[a.cat], (a.tags || []).join(' '), a.note].join(' ')) }));
-    ((BR.D.dining && BR.D.dining.items) || []).forEach(r => idx.push({ type: 'Dining & bars', ref: 'r:' + r.id, t: r.n, fb: !!r.fb, top: !!r.top,
+      hs: WORDS([a.n, BR.ACAT[a.cat], (a.tags || []).join(' ')].join(' ')),
+      hay: WORDS([a.n, a.h, a.area, BR.ACAT[a.cat], (a.tags || []).join(' '), a.note, a.d, /free/i.test(a.price || '') ? 'free' : '', a.price === '$' ? 'budget' : '', walk(BR.placeProp(a))].join(' ')) }));
+    ((BR.D.dining && BR.D.dining.items) || []).forEach(r => idx.push({ type: 'Dining & bars', ref: 'r:' + r.id, t: r.n, fb: !!r.fb, top: !!r.top, g: r.g, x: r,
       sub: [(r.cuisine || []).join(', '), r.h && r.h !== r.n ? r.h : r.area, r.price].filter(Boolean).join(' · '),
-      hay: BR.fold([r.n, r.h, r.area, (r.cuisine || []).join(' '), (r.tags || []).join(' '), r.chef, (r.meal || []).join(' '), BR.KIND[r.kind]].join(' ')) }));
-    idx.forEach(x => { x.hay = x.hay.replace(APOS, ''); });
+      hs: WORDS([r.n, (r.cuisine || []).join(' '), (r.tags || []).join(' '), (r.known || []).join(' '), (r.meal || []).map(m => BR.MEAL[m] || m).join(' '), BR.KIND[r.kind]].join(' ')),
+      hay: WORDS([r.n, r.h, r.area, (r.cuisine || []).join(' '), (r.tags || []).join(' '), (r.known || []).join(' '), r.chef, (r.meal || []).map(m => BR.MEAL[m] || m).join(' '),
+        BR.KIND[r.kind], r.note, r.d, r.price === '$' ? 'budget cheap eats' : r.price === '$$$$' ? 'luxury fine dining' : '', walk(BR.placeProp(r))].join(' ')) }));
     BR.sIdx = idx;
   }
-  function runSearch(q) {
-    const box = $('#qres'), words = BR.fold(q).replace(APOS, '').split(/\s+/).filter(Boolean);
-    if (!words.length) { closeSearch(); return; }
-    const phrase = words.join(' '), res = BR.sIdx.filter(x => words.every(w => x.hay.includes(w)));
-    // a name typed in full or a whole word of it comes first ("ka" puts KÀ before Kaskade), then Fontainebleau, then the rest
-    const bare = s => BR.fold(s).replace(APOS, '').replace(/[^a-z0-9+]+/g, ' ').trim(), pb = bare(phrase);
-    res.forEach(x => { const t = bare(x.t); x.sw = !pb ? 0 : t === pb ? 3 : (' ' + t + ' ').includes(' ' + pb + ' ') ? 2 : t.startsWith(pb) || pb.split(' ').every(w => t.includes(w)) ? 1 : 0; });
-    res.sort((a, b) => ((b.sw >= 2) - (a.sw >= 2)) || (b.fb - a.fb) || (b.sw - a.sw) || ((b.score || 0) - (a.score || 0)) || a.t.localeCompare(b.t));
-    let html = '';
-    ['Shows & events', 'Attractions & activities', 'Dining & bars'].forEach(g => {
-      const r = res.filter(x => x.type === g); if (!r.length) return;
-      html += '<div class="qg"><div class="qg-h">' + g + ' <span>' + r.length + '</span></div>' + r.slice(0, 12).map(x => '<button type="button" class="qr' + (x.fb ? ' fb' : x.top ? ' top' : '') +
-        '" data-open="' + esc(x.ref) + '"><b>' + (x.fb ? BR.icon('star') + ' ' : '') + esc(x.t) + '</b><span>' + esc(x.sub) + '</span></button>').join('') +
-        (r.length > 12 ? '<div class="qmore">+' + (r.length - 12) + ' more: add a word to narrow it down</div>' : '') + '</div>';
+  // a typed word → the forms to look for: a guest's word through CONCEPTS, otherwise the word (and its singular) at a word start
+  function alts(w) {
+    const c = CONCEPTS.find(x => x[0].test(w));
+    if (c) return c[1].concat(w.length > 2 ? [w] : []);
+    const a = [w];
+    if (w.length > 3 && /s$/.test(w)) a.push(w.slice(0, -1));
+    if (w.length > 4 && /es$/.test(w)) a.push(w.slice(0, -2));
+    return a;
+  }
+  const hit = (hay, a) => a.endsWith('$') ? hay.includes(' ' + a.slice(0, -1) + ' ') : hay.includes(' ' + a);
+  function parseQ(q) {
+    const raw = BR.fold(q).replace(APOS, '').replace(/[^a-z0-9+ ]+/g, ' ').trim().replace(/\s+/g, ' ');
+    if (!raw) return [];
+    if (CONCEPTS.some(x => x[0].test(raw))) return [alts(raw)];         // "date night", "late night", "pool party", "hidden gems"
+    let words = raw.split(' '), kept = words.filter(w => !QSTOP.has(w));
+    if (!kept.length) kept = words;
+    // two words that make one idea ("fine dining", "sports bar", "grand canyon") stay together
+    const out = [];
+    for (let i = 0; i < kept.length; i++) {
+      const two = kept[i] + ' ' + kept[i + 1];
+      if (i + 1 < kept.length && CONCEPTS.some(x => x[0].test(two))) { out.push(alts(two)); i++; } else out.push(alts(kept[i]));
+    }
+    return out;
+  }
+  function match(q) {
+    const groups = parseQ(q); if (!groups.length) return [];
+    const bare = s => BR.fold(s).replace(APOS, '').replace(/[^a-z0-9+]+/g, ' ').trim(), pb = bare(q);
+    const res = [];
+    BR.sIdx.forEach(x => {
+      let rel = 0;
+      for (const a of groups) {
+        if (a.some(w => hit(x.hs, w))) rel += 2; else if (a.some(w => hit(x.hay, w))) rel += 1; else return;
+      }
+      const t = bare(x.t);
+      // a name typed in full or a whole word of it comes first ("ka" puts KÀ before Kaskade)
+      x.sw = t === pb ? 3 : (' ' + t + ' ').includes(' ' + pb + ' ') ? 2 : t.startsWith(pb) ? 1 : 0;
+      x.rel = rel; res.push(x);
     });
-    box.innerHTML = html || '<div class="qnone">No matches for “' + esc(q) + '”</div>';
+    // a guest's word (steak, brunch) ranks by relevance, Fontainebleau first; a name ranks the names that match it first
+    const qn = BR.fold(q).replace(APOS, '').replace(/[^a-z0-9+ ]+/g, ' ').trim(), isC = w => CONCEPTS.some(x => x[0].test(w));
+    const concept = isC(qn) || qn.split(/\s+/).some(isC);
+    res.sort((a, b) => ((b.sw === 3) - (a.sw === 3)) || (concept ? 0 : ((b.sw >= 2) - (a.sw >= 2))) || (b.rel - a.rel) || (b.fb - a.fb) || (b.top - a.top) ||
+      (b.sw - a.sw) || ((b.score || 0) - (a.score || 0)) || a.t.localeCompare(b.t));
+    return res;
+  }
+  BR.searchMatch = match;
+  const inStay = x => { if (!x.k) return false; const F = BR.F; return (BR.byKey.get(x.k) || []).some(o => o.d >= F.from && o.d <= F.to); };
+  function runSearch(q) {
+    const box = $('#qres');
+    if (!q.trim()) { closeSearch(); return; }
+    const res = match(q);
+    let html = res.length ? '<button type="button" class="qall" data-find="' + esc(q.trim()) + '">' + BR.icon('search') + 'Show all ' + res.length + ' results for “' + esc(q.trim()) + '”<span>Enter</span></button>' : '';
+    ['Shows & events', 'Attractions & activities', 'Dining & bars'].forEach(g => {
+      let r = res.filter(x => x.type === g); if (!r.length) return;
+      if (g === 'Shows & events') r = r.filter(inStay).concat(r.filter(x => !inStay(x)));
+      html += '<div class="qg"><div class="qg-h">' + g + ' <span>' + r.length + '</span></div>' + r.slice(0, 8).map(x => '<button type="button" class="qr' + (x.fb ? ' fb' : x.top ? ' top' : '') +
+        '" data-open="' + esc(x.ref) + '"><b>' + (x.fb ? BR.icon('star') + ' ' : '') + esc(x.t) + (g === 'Shows & events' && inStay(x) ? ' <em>in their dates</em>' : '') + '</b><span>' + esc(x.sub) + '</span></button>').join('') +
+        (r.length > 8 ? '<button type="button" class="qmore" data-find="' + esc(q.trim()) + '">+' + (r.length - 8) + ' more · show them all</button>' : '') + '</div>';
+    });
+    box.innerHTML = html || '<div class="qnone">No matches for “' + esc(q) + '”. Try one word: steak, brunch, burlesque, kids, rooftop, museum…</div>';
     box.hidden = false;
   }
   function closeSearch() { const b = $('#qres'); if (b) { b.hidden = true; } }
+
+  /* ---------- the results sheet: everything for one word or tag, with tickets, menus and + to the itinerary ---------- */
+  BR.find = function (q) {
+    q = String(q || '').trim(); if (!q) return;
+    closeSearch(); if (!$('#modal').hidden) BR.closeModal();
+    const guest = q.indexOf('@g:') === 0 ? q.slice(3) : '';
+    const label = guest ? (BR.GUEST_LABEL[guest] || guest) : q;
+    $('#q').value = guest ? '' : q;
+    const res = guest ? BR.sIdx.filter(x => (x.g || []).includes(guest)).sort((a, b) => (b.fb - a.fb) || (b.top - a.top) || ((b.score || 0) - (a.score || 0)) || a.t.localeCompare(b.t)) : match(q);
+    const F = BR.F, now = [], later = [], guideOnly = [];
+    res.filter(x => x.type === 'Shows & events').forEach(x => {
+      if (!x.k) { guideOnly.push(x); return; }
+      const occ = BR.byKey.get(x.k) || [], ins = occ.filter(o => o.d >= F.from && o.d <= F.to), list = ins.length ? ins : occ;
+      if (!list.length) return;
+      const g = { k: x.k, occ: list, best: list.reduce((a, b) => b.score > a.score ? b : a), fb: list.some(o => o.fb) };
+      (ins.length ? now : later).push(g);
+    });
+    later.sort((a, b) => BR.byTime(a.occ[0], b.occ[0]));
+    const attr = res.filter(x => x.type === 'Attractions & activities').map(x => x.x);
+    const din = res.filter(x => x.type === 'Dining & bars').map(x => x.x);
+    const sec = (id, title, n) => n ? '<div class="rs-sec" id="rs-' + id + '"><div class="rs-sh"><h3>' + title + '</h3><span class="count">' + n + '</span></div><div class="grid" id="rs-g-' + id + '"></div></div>' : '';
+    const jump = [['now', 'In their dates', now.length], ['later', 'Later dates', later.length + guideOnly.length], ['attr', 'Things to do', attr.length], ['din', 'Dining & bars', din.length]]
+      .filter(j => j[2]).map(j => '<button type="button" class="chip" data-rs="' + j[0] + '">' + j[1] + '<span class="n">' + j[2] + '</span></button>').join('');
+    $('#results-body').innerHTML = '<div class="rs-head"><div><div class="eyebrow">' + (guest ? 'Good for' : 'Everything for') + '</div><h2>“' + esc(label) + '”</h2><p>' + res.length +
+      ' matches · shows sorted with the guest’s dates first (' + esc(BR.rangeLabel()) + ') · tap any card for details, tickets and menus</p></div>' +
+      '<button type="button" class="icon-btn rs-x" data-act="rs-close" aria-label="Close the results">' + BR.icon('x') + '</button></div>' +
+      (jump ? '<div class="chips rs-jump">' + jump + '</div>' : '') +
+      (res.length ? '' : BR.empty('Nothing found for “' + esc(label) + '”. Try one word a guest would use: steak, brunch, burlesque, kids, rooftop, museum, pool, golf…')) +
+      // the group holding the best match comes first: restaurants for "steak", shows for "burlesque", things to do for "museum"
+      [['S', sec('now', 'Shows &amp; events in their dates · ' + esc(BR.rangeLabel()), now.length) + sec('later', 'Shows &amp; events on later dates', later.length + guideOnly.length)],
+       ['A', sec('attr', 'Things to do', attr.length)], ['D', sec('din', 'Dining, bars &amp; clubs', din.length)]]
+        .map(x => [res.findIndex(r => r.type[0] === x[0]), x[1]]).sort((a, b) => (a[0] < 0 ? 1e9 : a[0]) - (b[0] < 0 ? 1e9 : b[0])).map(x => x[1]).join('');
+    if (now.length) BR.lazyGrid($('#rs-g-now'), now, BR.showCard);
+    if (later.length || guideOnly.length) {
+      BR.lazyGrid($('#rs-g-later'), later, BR.showCard);
+      $('#rs-g-later').insertAdjacentHTML('afterbegin', guideOnly.map(x => '<article class="card show top" data-open="' + esc(x.ref) + '" tabindex="0"><div class="card-top"><span class="when">On the desk guide</span></div><h4 class="title">' +
+        esc(x.t) + '</h4><div class="venue">' + esc(x.sub) + '</div></article>').join(''));
+    }
+    if (attr.length) BR.lazyGrid($('#rs-g-attr'), attr, a => BR.attrCard(a, F.from));
+    if (din.length) BR.lazyGrid($('#rs-g-din'), din, BR.dinCard);
+    const sh = $('#results'); sh.hidden = false; sh.scrollTop = 0; document.body.classList.add('rs-open');
+  };
+  BR.closeResults = () => { const sh = $('#results'); if (sh && !sh.hidden) { sh.hidden = true; document.body.classList.remove('rs-open'); return true; } return false; };
 
   /* ---------- settings window ---------- */
   function openSettings() {
@@ -188,10 +352,17 @@
   function onClick(e) {
     const t = e.target;
     if (t.id === 'modal') { BR.closeModal(); return; }
+    if (t.id === 'results') { BR.closeResults(); return; }
     if (!t.closest('.search')) closeSearch();
+    // a tag, a guest type, a meal or "show all": everything that shares it, in the results sheet
+    const fd = t.closest('[data-find]');
+    if (fd) { e.preventDefault(); e.stopPropagation(); BR.find(fd.dataset.find); return; }
+    const rs = t.closest('[data-rs]');
+    if (rs) { const s = document.getElementById('rs-' + rs.dataset.rs); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     const act = t.closest('[data-act]');
     if (act) {
       const a = act.dataset.act;
+      if (a === 'rs-close') { BR.closeResults(); return; }
       if (a === 'add') { e.preventDefault(); addRef(act.dataset.ref); return; }
       if (a === 'bravo') { e.preventDefault(); bravoCopy(act.dataset.t); return; }
       if (a === 'close') { BR.closeModal(); return; }
@@ -219,7 +390,8 @@
     if (e.key === 'Escape') {
       if (!$('#modal').hidden) BR.closeModal();
       else if ($('#itin').classList.contains('open')) BR.itinClose();
-      else closeSearch();
+      else if (!$('#qres').hidden) closeSearch();
+      else BR.closeResults();
       return;
     }
     const el = e.target;
@@ -253,7 +425,17 @@
     const q = $('#q'), go = BR.debounce(() => runSearch(q.value), 120);
     q.addEventListener('input', go);
     q.addEventListener('focus', () => { if (q.value.trim()) runSearch(q.value); });
-    q.addEventListener('keydown', e => { if (e.key === 'Enter') { const f = $('#qres [data-open]'); if (f) { closeSearch(); BR.openRef(f.dataset.open); } } });
+    // Enter: a name typed in full opens that listing; anything else ("steak", "burlesque", "kids") opens every match
+    q.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || !q.value.trim()) return;
+      e.preventDefault();
+      const res = match(q.value);
+      // a full name opens it; a guest's word (steak, art, kids) always opens the full list; one whole-word name match opens it
+      const qn = BR.fold(q.value).replace(APOS, '').replace(/[^a-z0-9+ ]+/g, ' ').trim(), isC = w => CONCEPTS.some(x => x[0].test(w));
+      const concept = isC(qn) || qn.split(/\s+/).some(isC), exact = res.filter(x => x.sw === 3);
+      if (exact.length === 1 || (!concept && (res.length === 1 || (res[0] && res[0].sw >= 2 && !(res[1] && res[1].sw >= 2))))) { closeSearch(); BR.openRef((exact[0] || res[0]).ref); }
+      else BR.find(q.value);
+    });
     $('#settings-open').addEventListener('click', openSettings);
     $('#guide-print').addEventListener('click', () => {
       document.body.classList.add('printing-guide');
@@ -291,7 +473,7 @@
   }
   async function reload() {
     try { await BR.load(); } catch (e) { return; }
-    BR.build(); buildIndex();
+    BR.vcReset(); BR.build(); buildIndex();
     const F = BR.F, T = BR.today();
     if (F.from < T) { const n = BR.diffDays(F.from, F.to); F.from = T; if (F.to < T) F.to = BR.addDays(T, n); if (F.sel < T) F.sel = T; }
     BR.renderGuide(); BR.renderNews(); BR.renderOnsale(); BR.refresh(); BR.renderFooter();

@@ -88,7 +88,8 @@ window.BR = window.BR || {};
   }
 
   /* ---------- where things are ---------- */
-  const FB_RX = /fontainebleau|bleau ?live|\bliv\b|oasis ice rink|\bazul\b|nowhere lounge|bleau bar|bleau isle|\bcollins\b/i;
+  // "Collins" is the lobby bar only when it is the venue ("Oscar Alejandro at Collins"), never a name ("Phil Collins")
+  const FB_RX = /fontainebleau|bleau ?live|\bliv\b|oasis ice rink|\bazul\b|nowhere lounge|bleau bar|bleau isle|(?:^|\bat |@ ?)collins\b|^collins$/i;
   const isFBVenue = s => FB_RX.test(s || '');
   // Every Las Vegas resort and major venue: name, area, how its rooms are named in the listings, official site, kind.
   // The order matters: the first match wins, so rooms named after a show or a club sit with their own resort.
@@ -343,7 +344,7 @@ window.BR = window.BR || {};
   const SEL_RX = /\s+[—–-]\s+select dates$/i;
   const base = () => ({ k: '', t: '', v: '', h: '', prop: '', area: '', d: '', tm: '', cat: 'festival', age: '', fb: false, top: false,
     bravo: false, major: false, g: [], tags: [], u: '', tmu: '', src: '', note: '', isNew: false, buzz: '', tent: false, tents: null,
-    sel: false, ongoing: '', free: false, feat: null, alt: null });
+    sel: false, ongoing: '', free: false, feat: null, alt: null, desc: '', fs: 0, vc: '', ecat: '' });
   function fromScraped(e, pp) {
     const cat = catOf(e), fb = !!e.fb || isFBVenue(e.v);
     return Object.assign(base(), {
@@ -351,7 +352,8 @@ window.BR = window.BR || {};
       t: e.t, v: e.v || '', prop: fb ? 'Fontainebleau' : pp.prop || e.v || '', area: fb ? 'Fontainebleau' : pp.area, d: e.d, tm: e.tm || '',
       cat, age: cat === 'adult' ? '18+' : (cat === 'nightlife' || cat === 'dayclub') ? '21+' : '', fb, top: e.ty === 'sphere', major: !!e.major,
       g: uniq((CAT_G[cat] || []).concat(...G_RX.filter(r => r[0].test(e.t + ' ' + (e.v || '') + ' ' + (e.cat || ''))).map(r => r[1]))), u: e.u || '', tmu: e.tmu || '', src: e.src || '', isNew: !!e.new, buzz: e.buzz || '', free: !!e.free || /\bfree\b/i.test(e.t || ''),
-      img: e.img || '',
+      img: e.img || '', desc: e.desc || '', fs: e.fs || 0, vc: e.vc || '', ecat: e.cat || '',
+      srcs: uniq([e.src].concat(e.also || []).filter(Boolean)),
     });
   }
   function absorb(o, e, tk, own) {
@@ -360,13 +362,16 @@ window.BR = window.BR || {};
       else { o.alt = o.alt || []; if (o.alt.length < 3 && !o.alt.some(a => a.u === e.u)) o.alt.push({ u: e.u, s: e.src || 'Listing' }); }
     }
     if (e.tmu) o.tmu = e.tmu;
+    if (e.desc && !o.desc) o.desc = e.desc;
+    if (e.vc && !o.vc) o.vc = e.vc;
+    if (e.fs && (!o.fs || e.fs < o.fs)) o.fs = e.fs;
     if (e.buzz) o.buzz = e.buzz;
     if (e.new) o.isNew = true;
     if (e.major) o.major = true;
     if (e.fb) o.fb = true;
     if (!o.tm && e.tm) o.tm = e.tm;
     if (o.cat === 'comedy' && tk.length > own.length && e.t !== o.t) { o.feat = o.feat || []; if (!o.feat.includes(e.t)) o.feat.push(e.t); }
-    o.srcs = uniq((o.srcs || [o.src]).concat(e.src ? [e.src] : []));
+    o.srcs = uniq((o.srcs || [o.src]).concat(e.src ? [e.src] : [], e.also || []));
   }
   const nameRx = list => {
     const xs = (list || []).map(s => fold(s).trim()).filter(Boolean).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -525,7 +530,7 @@ window.BR = window.BR || {};
     // guest types a place earns from its own tags, so every guest-type chip finds good matches
     const enrich = (x, rules) => {
       if (x._g) return; x._g = 1;
-      const s = [(x.tags || []).join(' '), (x.cuisine || []).join(' '), x.n, x.kind, x.cat].join(' ');
+      const s = [(x.tags || []).join(' '), (x.known || []).join(' '), (x.cuisine || []).join(' '), x.n, x.kind, x.cat].join(' ');
       let g = (x.g || []).slice();
       rules.forEach(([rx, add]) => { if (rx.test(s)) g = g.concat(add); });
       if (x.fb) g.push('first-fb', 'access');
@@ -533,15 +538,15 @@ window.BR = window.BR || {};
     };
     const DIN_G = [
       [/views|rooftop|revolving|glass dome|photo|neon|Lake of Dreams|fountain/i, ['photo', 'romance']],
-      [/sports-bar|UFC|football/i, ['sports', 'guys']],
-      [/romantic|proposal|special-occasion|celebration/i, ['anniversary', 'newlyweds', 'engaged']],
+      [/sports.bar|watch the game|UFC|football/i, ['sports', 'guys']],
+      [/romantic|proposal|special.occasion|celebration|date night/i, ['anniversary', 'newlyweds', 'engaged']],
       [/healthy|smoothies|wellness/i, ['active', 'relax']],
-      [/tasting-menu|michelin|celebrity-chef|omakase|caviar/i, ['foodie', 'vip']],
-      [/quick|food hall|foodhall|casual|budget|24-hours|burgers|pizza|tacos/i, ['budget']],
+      [/tasting.menu|michelin|celebrity.chef|omakase|caviar|fine dining/i, ['foodie', 'vip']],
+      [/quick|food hall|foodhall|casual|budget|cheap eats|good value|24.hours|burgers|pizza|tacos/i, ['budget']],
       [/buffet/i, ['family', 'group', 'first-timer', 'access']],
-      [/classic-vegas|iconic|Rat Pack|1950s|old-school|supper/i, ['first-timer', 'veteran', 'couple-older']],
-      [/live-music|piano|jazz/i, ['music']],
-      [/brunch|bottomless|endless Champagne|party brunch/i, ['ladies', 'bachelorette', 'group']],
+      [/classic.vegas|iconic|Rat Pack|1950s|old.school|tableside|supper/i, ['first-timer', 'veteran', 'couple-older']],
+      [/live.music|piano|jazz/i, ['music']],
+      [/brunch|bottomless|endless Champagne/i, ['ladies', 'bachelorette', 'group']],
       [/cafe|coffee|bakery|pastry|food hall|foodhall/i, ['access', 'family']],
       [/speakeasy|hidden|cocktails|mezcal|tiki/i, ['couple-young', 'veteran']],
       [/drag/i, ['lgbtq']],

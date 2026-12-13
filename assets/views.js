@@ -18,9 +18,20 @@
     return tpl ? safeUrl(tpl.indexOf('{q}') >= 0 ? tpl.split('{q}').join(encodeURIComponent(t)) : tpl) : '';
   };
   const cleanT = t => String(t || '').replace(/\s+[—–-]\s+select dates$/i, '');
-  BR.tmHref = o => safeUrl(o.tmu) || 'https://www.ticketmaster.com/search?q=' + encodeURIComponent(cleanT(o.t));
+  BR.cleanT = cleanT;
+  // Ticketmaster sells the MGM and Caesars resorts' shows, the Venetian, Palms, Sphere, the arenas and BleauLive:
+  // only those (or a listing that links to Ticketmaster itself) get a Ticketmaster button
+  const TM_PROPS = new Set(['T-Mobile Arena', 'Allegiant Stadium', 'Sphere', 'Fontainebleau', 'MGM Grand', 'Park MGM & NoMad', 'Mandalay Bay', 'Luxor',
+    'Excalibur', 'New York-New York', 'Bellagio', 'ARIA & Vdara', 'The Cosmopolitan', 'Caesars Palace', 'Paris Las Vegas', 'Planet Hollywood', 'Harrah\'s',
+    'The LINQ', 'Flamingo', 'Horseshoe', 'Venetian & Palazzo', 'Palms']);
+  const TICKET_CATS = new Set(['concert', 'headliner', 'comedy', 'magic', 'cirque', 'production', 'tribute', 'sports', 'adult']);
+  const TM_RX = /ticketmaster\.|livenation\./i;
+  const tmLink = o => (TM_RX.test(o.tmu || '') && o.tmu) || [o.u].concat((o.alt || []).map(a => a.u)).find(u => TM_RX.test(u || '')) || '';
+  BR.tmOk = o => !o.free && (!!tmLink(o) || (TICKET_CATS.has(o.cat) && TM_PROPS.has(o.prop)));
+  BR.tmHref = o => safeUrl(tmLink(o)) || 'https://www.ticketmaster.com/search?q=' + encodeURIComponent(cleanT(o.t));
   BR.ytHref = (t, extra) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(cleanT(t) + ' ' + (extra || 'Las Vegas'));
   BR.mapHref = (name, where) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([name, where, 'Las Vegas, NV'].filter(Boolean).join(', '));
+  BR.lookHref = (t, where) => 'https://www.google.com/search?q=' + encodeURIComponent('"' + cleanT(t) + '" ' + (where || '') + ' Las Vegas');
   const ext = (href, label, cls, title) => href ? '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer"' +
     (title ? ' title="' + esc(title) + '"' : '') + '>' + label + '</a>' : '';
   function bravoBtn(t, ok) {
@@ -29,12 +40,13 @@
     return h ? ext(h, 'BRAVO', cls, title)
       : '<button type="button" class="' + cls + '" data-act="bravo" data-t="' + esc(cleanT(t)) + '" title="' + title + ' (copies the name)">BRAVO</button>';
   }
-  // the desk books a lot through Vegas.com: open its page for this show (a search limited to vegas.com)
-  // the show's own Vegas.com page when its name matches Vegas.com's show list, otherwise a search limited to vegas.com
+  // the desk books a lot through Vegas.com: a show whose name matches Vegas.com's own show list opens that show's page
+  // (with its description, rating, price and run time in the details); no match, no Vegas.com button
   const VC_STOP = new Set(['las', 'vegas', 'show', 'shows', 'the', 'live', 'at', 'in', 'a', 'of', 'and', 'by']);
   const vcToks = s => BR.fold(s).replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(w => w && !VC_STOP.has(w));
   let VC = null;
-  function vcHref(t) {
+  const vcMemo = new Map();
+  function vcFind(t) {
     // Cirque pages are one word under cirque-du-soleil/ (o-las-vegas, ka-las-vegas): the category joins the name
     if (!VC) VC = (((BR.D && BR.D.vegascom) || {}).shows || []).map(u => { const p = u.split('/'), k = vcToks(p[p.length - 2].replace(/-/g, ' '));
       return { u, k: k.length === 1 && /cirque/.test(p[p.length - 3]) ? k.concat(vcToks(p[p.length - 3].replace(/-/g, ' '))) : k }; })
@@ -42,14 +54,43 @@
     const tt = new Set(vcToks(cleanT(t)));
     const hit = tt.size && (VC.find(x => x.k.length >= Math.min(2, tt.size) && x.k.every(w => tt.has(w))) ||
       (tt.size >= 3 && VC.find(x => [...tt].every(w => x.k.includes(w)))));
-    return hit ? hit.u : 'https://www.google.com/search?q=' + encodeURIComponent('site:vegas.com ' + cleanT(t));
+    return hit ? hit.u : '';
   }
+  BR.vcUrl = o => {
+    if (!o) return '';
+    if (typeof o !== 'string' && o.vc) return o.vc;
+    if (typeof o !== 'string' && !TICKET_CATS.has(o.cat) && o.cat !== 'holiday') return '';
+    const t = typeof o === 'string' ? o : o.t;
+    if (!vcMemo.has(t)) vcMemo.set(t, vcFind(t));
+    return vcMemo.get(t);
+  };
+  BR.vcInfo = o => { const u = BR.vcUrl(o); return u ? ((((BR.D && BR.D.vegascom) || {}).info || {})[u] || null) : null; };
+  BR.vcReset = () => { VC = null; vcMemo.clear(); };
+  const PERF = new Set(['concert', 'headliner', 'comedy', 'magic', 'cirque', 'production', 'tribute', 'adult', 'sports', 'nightlife', 'dayclub']);
+  // buttons only where they lead somewhere: BRAVO for what the desk sells, Ticketmaster where it sells, Vegas.com for its shows,
+  // then the listing's own page; a listing with none of those gets one search for its exact name and place
   function tix(o, compact) {
-    if (o.free) return o.u ? ext(safeUrl(o.u), 'Details', 'btn ghost') : '';
-    return bravoBtn(o.t, o.bravo) + ext(BR.tmHref(o), 'Ticketmaster', 'btn tm', 'Ticketmaster') + ext(vcHref(o.t), 'Vegas.com', 'btn ghost', 'Find this show on Vegas.com') +
-      (o.u ? ext(safeUrl(o.u), compact ? 'Site' : 'Official site', 'btn ghost', 'Official site') : '');
+    const vc = BR.vcUrl(o), own = o.u && !/\/\/(www\.)?vegas\.com\//i.test(o.u) ? safeUrl(o.u) : '';
+    let h = (o.bravo ? bravoBtn(o.t, true) : '') + (BR.tmOk(o) ? ext(BR.tmHref(o), 'Ticketmaster', 'btn tm', 'Ticketmaster') : '') +
+      (vc ? ext(vc, 'Vegas.com', 'btn vc', 'This show on Vegas.com') : '');
+    if (own) h += ext(own, !TICKET_CATS.has(o.cat) || o.free ? 'Details' : compact ? 'Site' : 'Official site', 'btn ghost', 'The listing’s own page');
+    return h || ext(BR.lookHref(o.t, o.prop || o.v), 'Look it up', 'btn ghost', 'Search for this listing by its exact name and place');
   }
-  const iconLinks = (t, where, yt) => ext(BR.ytHref(t, yt), icon('play'), 'ic yt', 'Watch on YouTube') + ext(BR.mapHref(t, where), icon('pin'), 'ic', 'Open in Google Maps');
+  const iconLinks = (t, where, yt, cat, mapName) => (cat && !PERF.has(cat) ? '' : ext(BR.ytHref(t, yt), icon('play'), 'ic yt', 'Watch on YouTube')) +
+    ext(BR.mapHref(mapName || t, where), icon('pin'), 'ic', 'Open in Google Maps');
+  // what a listing is, in one line, when its source says nothing ("Holiday Sweets" → a culinary event at Fontainebleau's Pastry Shop)
+  const KIND_TXT = { concert: 'Concert', headliner: 'Headliner show', cirque: 'Cirque du Soleil show', production: 'Production show', comedy: 'Comedy show',
+    magic: 'Magic show', tribute: 'Tribute show', sports: 'Sporting event', nightlife: 'Club night', dayclub: 'Pool party', holiday: 'Holiday event',
+    festival: 'Special event', attraction: 'Exhibit or experience', adult: 'Adults-only show' };
+  BR.whatIs = o => {
+    const kind = o.ecat && !/^(event|events|special)$/i.test(o.ecat) ? o.ecat.split(/[,;]/)[0].trim() + ' event' : KIND_TXT[o.cat] || 'Event';
+    const where = BR.venueTxt(o) + (o.area && o.area !== o.prop && o.area !== 'Fontainebleau' ? ' (' + o.area + ')' : '');
+    return kind + ' at ' + where + (o.free ? ' · free' : '') + (o.age ? ' · ' + (/^all/i.test(o.age) ? 'all ages' : 'ages ' + o.age) : '');
+  };
+  BR.aboutOf = o => o.desc || ((BR.vcInfo(o) || {}).d) || o.note || '';
+  const short = (s, n) => s.length > n ? s.slice(0, n - 1).replace(/[\s,;:.-]+\S*$/, '') + '…' : s;
+  const descLine = o => { const d = BR.aboutOf(o); return d ? '<div class="desc">' + esc(short(d, 118)) + '</div>' : (TICKET_CATS.has(o.cat) ? '' : '<div class="desc">' + esc(BR.whatIs(o)) + '</div>'); };
+  Object.assign(BR, { TICKET_CATS, PERF, short });
   // the + on a card turns into a ✓ once that show, restaurant or activity is in the guest's itinerary
   const addBtn = (ref, title, name, date) => {
     const inIt = name && BR.itinHas && BR.itinHas(name, date), tip = inIt ? 'In the itinerary · add another date or time' : (title || 'Add to itinerary');
@@ -69,12 +110,17 @@
     return o.ongoing ? 'Through ' + esc(BR.fmtShort(o.ongoing)) : 'Time TBA';
   };
   const compactTimes = o => (o.tm || '').replace(/:00/g, '').replace(/\s?PM/g, 'p').replace(/\s?AM/g, 'a');
+  // the room and the resort it is in ("Pastry Shop · Fontainebleau"), so nobody has to guess where a listing is
   BR.venueTxt = o => {
-    const v = o.v || '', h = o.h || '';
-    if (h && !BR.fold(v).includes(BR.fold(h).split(/[ /]/)[0])) return v ? v + ' · ' + h : h;
-    return v || h || o.prop || '';
+    const v = o.v || '', h = o.h || '', p = o.prop || '', fv = ' ' + BR.fold(v).replace(/[^a-z0-9]+/g, ' ') + ' ';
+    // does the room's name already say the resort? word starts only ("Atomic Saloon Theater" does not say "The Venetian")
+    const says = x => fv.includes(' ' + BR.fold(x).replace(/^the\s+/, '').split(/[^a-z0-9]+/)[0]);
+    if (h && !says(h)) return v ? v + ' · ' + h : h;
+    if (!h && p && v && !says(p) && !BR.fold(p).includes(BR.fold(v))) return v + ' · ' + p;
+    return v || h || p || '';
   };
-  const whereOf = o => [o.v, o.h].filter(Boolean).join(', ');
+  const whereOf = o => [o.v, o.h || (o.prop !== o.v ? o.prop : '')].filter(Boolean).join(', ');
+  const evWhere = o => o.h || (o.prop && o.prop !== o.v ? o.prop : '');
   function badges(o, compact) {
     const b = [];
     if (o.fb) b.push('<span class="b b-fb">' + icon('star') + 'Fontainebleau</span>');
@@ -87,6 +133,8 @@
     else if (o.usual) b.push('<span class="b b-tent" title="Projected from the desk guide’s weekly schedule: confirm the date before booking">Usual schedule · confirm</span>');
     else if (o.tent) b.push('<span class="b b-tent">Tentative</span>');
     if (o.free) b.push('<span class="b b-free">Free</span>');
+    const vi = BR.vcInfo(o);
+    if (vi && vi.p) b.push('<span class="b b-price" title="Lowest ticket price on Vegas.com' + (vi.r ? ' · rated ' + vi.r + ' by ' + vi.rc + ' guests' : '') + '">from $' + vi.p + (vi.r ? ' · ★' + vi.r : '') + '</span>');
     const hol = o.d && BR.holiday(o.d);
     if (hol && /Christmas|New Year/.test(hol)) b.push('<span class="b b-hol">' + esc(hol) + '</span>');
     if (!compact) b.push('<span class="b b-cat">' + esc(BR.catLabel(o.cat)) + '</span>');
@@ -99,7 +147,7 @@
     if (x.bravo) b.push('<span class="b b-bravo">BRAVO</span>');
     if (x.ver) b.push('<span class="b b-ver" title="Hours checked ' + esc(x.ver) + '">' + icon('check') + 'Verified ' + esc(BR.fmtShort(x.ver)) + '</span>');
     if (/18\+|21\+/.test(x.age || '')) b.push('<span class="b b-adult">' + esc(x.age) + '</span>');
-    (x.tags || []).slice(0, 3).forEach(t => b.push('<span class="b b-tag">' + esc(String(t).replace(/-/g, ' ')) + '</span>'));
+    (x.tags || []).slice(0, 3).forEach(t => { const l = String(t).replace(/-/g, ' '); b.push('<button type="button" class="b b-tag" data-find="' + esc(l) + '" title="Everything tagged ' + esc(l) + '">' + esc(l) + '</button>'); });
     return b.join('');
   }
   Object.assign(BR, { badges, placeBadges });
@@ -111,9 +159,9 @@
     return '<article class="' + cls + '" data-open="o:' + o.id + '" tabindex="0">' + (o.fb ? RIBBON : '') +
       '<div class="card-top"><span class="when">' + (opt.noDate ? '' : esc(BR.fmtDay(o.d)) + ' · ') + BR.timeHtml(o) + '</span>' + BR.risk(o) + '</div>' +
       '<h4 class="title">' + esc(o.t) + '</h4><div class="venue">' + esc(BR.venueTxt(o)) + '</div>' +
-      (o.feat ? '<div class="feat">' + esc(o.feat.slice(0, 2).join(' · ')) + '</div>' : '') +
+      (o.feat ? '<div class="feat">' + esc(o.feat.slice(0, 2).join(' · ')) + '</div>' : descLine(o)) +
       '<div class="badges">' + badges(o) + '</div>' +
-      '<div class="acts">' + tix(o, true) + iconLinks(o.t, whereOf(o), o.cat === 'sports' ? 'highlights' : '') + addBtn('o:' + o.id, '', o.t) + '</div></article>';
+      '<div class="acts">' + tix(o, true) + iconLinks(o.t, evWhere(o), o.cat === 'sports' ? 'highlights' : '', o.cat, o.v) + addBtn('o:' + o.id, '', o.t) + '</div></article>';
   };
   BR.showCard = function (g) {
     const o = g.best, first = g.occ[0], n = g.occ.length;
@@ -124,9 +172,9 @@
       '<div class="card-top"><span class="when">' + (n === 1 ? esc(BR.fmtDay(first.d)) + ' · ' + BR.timeHtml(first) : n + ' dates · next ' + esc(BR.fmtDay(first.d))) +
       '</span>' + BR.risk(o) + '</div>' +
       '<h4 class="title">' + esc(o.t) + '</h4><div class="venue">' + esc(BR.venueTxt(o)) + '</div>' +
-      (o.feat ? '<div class="feat">' + esc(o.feat.slice(0, 2).join(' · ')) + '</div>' : '') +
+      (o.feat ? '<div class="feat">' + esc(o.feat.slice(0, 2).join(' · ')) + '</div>' : descLine(o)) +
       '<div class="badges">' + badges(o) + '</div>' + (n > 1 ? '<div class="dchips">' + chips + '</div>' : '') +
-      '<div class="acts">' + tix(o, true) + iconLinks(o.t, whereOf(o), o.cat === 'sports' ? 'highlights' : '') +
+      '<div class="acts">' + tix(o, true) + iconLinks(o.t, evWhere(o), o.cat === 'sports' ? 'highlights' : '', o.cat, o.v) +
       addBtn(n === 1 ? 'o:' + first.id : 'k:' + g.k, n === 1 ? 'Add to itinerary' : 'Pick a date to add', o.t) + '</div></article>';
   };
   BR.evRow = function (o) {
@@ -144,15 +192,19 @@
   BR.attrCard = function (a, d) {
     const st = BR.openOn(a, d || BR.F.from);
     const cls = 'card place' + (a.fb ? ' fb' : a.top ? ' top' : '') + (/18\+|21\+/.test(a.age || '') ? ' adult' : '');
-    const where = a.h && a.h !== a.n ? a.h : '', pr = a.price || '', short = pr.length <= 12;
+    const where = a.h && a.h !== a.n ? a.h : '', pr = a.price || '', sp = pr.length <= 12;
     return '<article class="' + cls + '" data-open="a:' + esc(a.id) + '" tabindex="0">' + (a.fb ? RIBBON : '') +
-      '<div class="card-top"><span class="when">' + esc(ACAT[a.cat] || a.cat) + '</span><span class="price">' + (short ? esc(pr) : '') + '</span></div>' +
+      '<div class="card-top"><span class="when">' + esc(ACAT[a.cat] || a.cat) + '</span><span class="price">' + (sp ? esc(pr) : '') + '</span></div>' +
       '<h4 class="title">' + esc(a.n) + '</h4><div class="venue">' + esc(BR.uniq([where, a.area].filter(Boolean)).join(' · ')) + '</div>' +
-      (short ? '' : '<div class="pline">' + esc(pr) + '</div>') +
+      (sp ? '' : '<div class="pline">' + esc(pr) + '</div>') +
       '<div class="hrs' + (st.open ? '' : ' closed') + '">' + icon('clock') + '<span>' + esc(st.open ? a.hrs : st.why + ' · ' + a.hrs) + '</span></div>' +
+      ((a.d || a.note) ? '<div class="desc">' + esc(short(a.d || a.note, 118)) + '</div>' : '') +
       '<div class="badges">' + placeBadges(a) + '</div>' +
-      '<div class="acts">' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Website', 'btn ghost') : ext('https://www.google.com/search?q=' + encodeURIComponent(a.n + ' Las Vegas official site'), 'Website', 'btn ghost', 'Find the official site')) + iconLinks(a.n, where) + addBtn('a:' + a.id, '', a.n) + '</div></article>';
+      '<div class="acts">' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Website', 'btn ghost') : ext(BR.lookHref(a.n, where), 'Look it up', 'btn ghost', 'Search for its official page')) + iconLinks(a.n, where) + addBtn('a:' + a.id, '', a.n) + '</div></article>';
   };
+  // a menu, not a home page: the restaurant's own menu page where it was found, otherwise a search that puts the menu first
+  BR.menuHref = r => r.menu ? safeUrl(r.menu) : 'https://www.google.com/search?q=' + encodeURIComponent(r.n + ' ' + (r.h && r.h !== r.n && !/·/.test(r.h) ? r.h + ' ' : '') + 'Las Vegas menu');
+  const menuBtn = r => /restaurant|cafe|foodhall/.test(r.kind) || (r.kind === 'bar' && r.menu) ? ext(BR.menuHref(r), 'Menu', 'btn ghost menu', r.menu ? 'Open the menu' : 'Find the menu') : '';
 
   const KIND = { restaurant: 'Restaurant', bar: 'Bar & Lounge', cafe: 'Café & Coffee', foodhall: 'Food Hall', nightclub: 'Nightclub', dayclub: 'Dayclub' };
   const KINDS = [['restaurant', 'Restaurants'], ['bar', 'Bars & Lounges'], ['cafe', 'Cafés & Coffee'], ['foodhall', 'Food Hall & Quick Bites'], ['club', 'Nightclubs & Dayclubs']];
@@ -200,10 +252,11 @@
     return '<article class="' + cls + '" data-open="r:' + esc(r.id) + '" tabindex="0">' + (r.fb ? RIBBON : '') +
       '<div class="card-top"><span class="when">' + esc((r.cuisine || []).slice(0, 2).join(' · ') || KIND[r.kind]) + '</span><span class="price">' + esc(r.price || '') + '</span></div>' +
       '<h4 class="title">' + esc(r.n) + '</h4><div class="venue">' + esc([KIND[r.kind], where, r.chef ? 'Chef ' + r.chef : ''].filter(Boolean).join(' · ')) + '</div>' +
-      '<div class="meals">' + (r.meal || []).map(m => '<span>' + esc(MEAL[m] || m) + '</span>').join('') + '</div>' +
+      '<div class="meals">' + (r.meal || []).map(m => '<button type="button" data-find="' + esc((MEAL[m] || m).toLowerCase()) + '" title="Everywhere for ' + esc((MEAL[m] || m).toLowerCase()) + '">' + esc(MEAL[m] || m) + '</button>').join('') + '</div>' +
+      (r.d ? '<div class="desc">' + esc(short(r.d, 130)) + '</div>' : '') +
       '<div class="hrs">' + icon('clock') + '<span>' + esc(r.hrs || '') + '</span></div>' +
       '<div class="badges">' + placeBadges(r) + '</div>' +
-      '<div class="acts">' + reserveBtn(r) + (r.u ? ext(safeUrl(r.u), 'Website', 'btn ghost') : '') + iconLinks(r.n, where, 'restaurant') + addBtn('r:' + r.id, '', r.n) + '</div></article>';
+      '<div class="acts">' + reserveBtn(r) + menuBtn(r) + (r.u ? ext(safeUrl(r.u), 'Website', 'btn ghost') : '') + ext(BR.mapHref(r.n, where), icon('pin'), 'ic', 'Open in Google Maps') + addBtn('r:' + r.id, '', r.n) + '</div></article>';
   };
 
   /* ---------- long lists draw as you scroll (no cut-offs, no waiting) ---------- */
@@ -483,22 +536,71 @@
       (i.fb ? icon('star') + ' ' : '') + esc(i.t) + '</div><div class="ni-m">' + esc(i.s || '') + ' · ' + ago(i.ts) + '</div></div><span class="ni-tab">' + esc(i.tab || '') + '</span></a>').join('');
     $('#news-sub').textContent = 'Las Vegas only · ' + items.length + ' stories from the last 7 days · Fontainebleau news pinned and highlighted';
   };
+  // The on-sale board never empties after a refresh: the next 7 days' on-sales, the last 7 days' (biggest first),
+  // the shows newly listed this week ranked by expected demand, and this week's announcements in the news.
+  const ANN_RX = /on sale|presale|pre-sale|tickets? (?:go|are|now|for)|announc|adds? (?:new |more |a |second |third )?(?:show|date|night)|residency|extends|returns to|coming to|\btour\b|lineup|headlin/i;
+  const newsRow = i => '<a class="ni' + (i.fb ? ' fb' : '') + '" href="' + esc(safeUrl(i.u)) + '" target="_blank" rel="noopener noreferrer"><div><div class="ni-t">' +
+    (i.fb ? icon('star') + ' ' : '') + esc(i.t) + '</div><div class="ni-m">' + esc(i.s || '') + ' · ' + ago(i.ts) + '</div></div><span class="ni-tab">' + esc(i.tab || '') + '</span></a>';
   BR.renderOnsale = function () {
-    const L = ((BR.D.events && BR.D.events.onsale) || []).slice().sort((a, b) => (a.onsale_ts || 0) - (b.onsale_ts || 0)), T = BR.today();
+    const now = Date.now() / 1000;
+    const L = ((BR.D.events && BR.D.events.onsale) || []).filter(x => x.onsale_ts && x.onsale_ts > now - 7 * 86400).sort((a, b) => a.onsale_ts - b.onsale_ts);
     BR.onsaleList = L;
-    $('#onsale-body').innerHTML = L.length ? '<div class="grid">' + L.map((x, i) => {
-      const d = x.onsale_date || (x.onsale_ts ? BR.tsDate(x.onsale_ts) : ''), live = !!d && d <= T, name = x.artist || x.event || '';
-      const fb = BR.isFBVenue((x.event || '') + ' ' + (x.venue || ''));
-      return '<article class="card os' + (fb ? ' fb' : '') + '">' + (fb ? RIBBON : '') + '<div class="card-top"><span class="when">' + (live ? 'On sale now' : 'On sale ' + esc(BR.fmtDay(d))) +
+    const osCard = x => {
+      const i = L.indexOf(x), d = x.onsale_date || BR.tsDate(x.onsale_ts), live = x.onsale_ts <= now, name = x.artist || x.event || '';
+      const fb = BR.isFBVenue((x.event || '') + ' ' + (x.venue || '')), pr = BR.propOf(x.venue || '', x.event || '').prop;
+      const vc = BR.vcUrl(name), tmok = TM_PROPS.has(pr) || TM_RX.test(x.ticket_url || '');
+      return '<article class="card os' + (fb ? ' fb' : '') + '">' + (fb ? RIBBON : '') + '<div class="card-top"><span class="when">' + (live ? 'On sale since ' : 'On sale ') + esc(BR.fmtDay(d)) +
         (x.onsale_time && !live ? ' · ' + esc(x.onsale_time) : '') + '</span><span class="b ' + (/pre/i.test(x.kind || '') ? 'b-new' : 'b-top') + '">' + esc(x.kind || 'general') + '</span></div>' +
         '<h4 class="title">' + esc(name) + '</h4><div class="venue">' + esc(x.event && x.event !== name ? x.event : (x.venue || '')) + '</div>' +
-        (x.note ? '<div class="feat">' + esc(x.note) + '</div>' : '') + '<div class="acts">' + bravoBtn(name, false) +
-        (x.ticket_url ? ext(safeUrl(x.ticket_url), 'Tickets', 'btn tm') : ext(BR.tmHref({ t: name }), 'Ticketmaster', 'btn tm')) +
-        ext(vcHref(name), 'Vegas.com', 'btn ghost', 'Find this show on Vegas.com') +
-        (x.src_url ? ext(safeUrl(x.src_url), esc(x.src || 'Source'), 'btn ghost') : '') +
-        (!live && x.onsale_ts ? '<button type="button" class="ic" data-act="os-ics" data-i="' + i + '" title="Calendar reminder for the on-sale">' + icon('cal') + '</button>' : '') +
-        '</div></article>';
-    }).join('') + '</div>' : empty('No on-sale alerts right now. They appear here as soon as a Las Vegas on-sale is announced.');
+        (x.note ? '<div class="feat">' + esc(x.note) + '</div>' : '') + '<div class="acts">' +
+        (x.ticket_url ? ext(safeUrl(x.ticket_url), 'Tickets', 'btn tm') : tmok ? ext(BR.tmHref({ t: name }), 'Ticketmaster', 'btn tm') : '') +
+        (vc ? ext(vc, 'Vegas.com', 'btn vc', 'This show on Vegas.com') : '') + (x.src_url ? ext(safeUrl(x.src_url), esc(x.src || 'Source'), 'btn ghost') : '') +
+        (!x.ticket_url && !tmok && !vc && !x.src_url ? ext(BR.lookHref(name, x.venue), 'Look it up', 'btn ghost') : '') +
+        (!live ? '<button type="button" class="ic" data-act="os-ics" data-i="' + i + '" title="Calendar reminder for the on-sale">' + icon('cal') + '</button>' : '') + '</div></article>';
+    };
+    const next7 = L.filter(x => x.onsale_ts > now && x.onsale_ts <= now + 7 * 86400), later = L.filter(x => x.onsale_ts > now + 7 * 86400);
+    const past7 = L.filter(x => x.onsale_ts <= now).reverse();
+    // listed for the first time this week: one card per show, the biggest (sell-out estimate) first, not shows that play all year
+    const fresh = BR.groups(BR.occ.filter(o => o.fs && o.fs > now - 7 * 86400 && o.cat !== 'attraction' && !o.free))
+      .filter(g => (BR.byKey.get(g.k) || []).length <= 12 || g.best.top || g.best.major)
+      .sort((a, b) => (b.best.score - a.best.score) || (b.fb - a.fb) || BR.byTime(a.occ[0], b.occ[0])).slice(0, 24);
+    const news = ((BR.D.news && BR.D.news.items) || []).filter(i => i.ts > now - 7 * 86400 && ANN_RX.test(i.t)).sort((a, b) => (b.fb || 0) - (a.fb || 0) || b.ts - a.ts).slice(0, 16);
+    const block = (title, n, sub, body) => '<div class="os-block"><div class="os-h"><h3>' + title + '</h3><span class="count">' + n + '</span>' + (sub ? '<p>' + sub + '</p>' : '') + '</div>' + body + '</div>';
+    const tmNote = BR.D.health && BR.D.health.ticketmaster_key === false ? ' Adding the free Ticketmaster key to the refresh brings in every Ticketmaster on-sale with its exact time.' : '';
+    $('#onsale-body').innerHTML =
+      block('Going on sale · next 7 days', next7.length, 'Calendar button = a reminder for the on-sale time.' + tmNote,
+        next7.length ? '<div class="grid">' + next7.map(osCard).join('') + '</div>' : empty('No dated on-sales announced for the next 7 days yet.', 'sm')) +
+      block('Newly listed this week · biggest first', fresh.length, 'Shows and dates the sources added in the last 7 days, ranked by the sell-out estimate',
+        fresh.length ? '<div class="grid">' + fresh.map(BR.showCard).join('') + '</div>' : empty('New listings appear here as the sources add them: the listings refresh six times a day.', 'sm')) +
+      (past7.length ? block('Went on sale · last 7 days', past7.length, '', '<div class="grid">' + past7.map(osCard).join('') + '</div>') : '') +
+      block('Announced in the Las Vegas news this week', news.length, 'New shows, residencies, added dates and on-sales from the local outlets',
+        news.length ? '<div class="news-list">' + news.map(newsRow).join('') + '</div>' : empty('No announcements in the news this week yet.', 'sm')) +
+      (later.length ? block('Later on-sales', later.length, '', '<div class="grid">' + later.map(osCard).join('') + '</div>') : '');
+  };
+
+  /* ---------- Downtown & Fremont Street: everything in one place for a guest heading off the Strip ---------- */
+  const DT_ORDER = ['sightseeing', 'museum', 'thrill', 'family', 'wellness', 'games', 'shopping', 'holiday', 'wedding'];
+  BR.renderDowntown = function () {
+    const el = $('#dt-body'); if (!el) return;
+    const Fx = Object.assign({}, BR.F, { area: '', prop: '' });
+    const shows = BR.groups(BR.occ.filter(o => o.area === 'Downtown' && BR.passEv(o, Fx))).sort(BR.groupSort);
+    const A = ((BR.D.attractions && BR.D.attractions.items) || []).filter(a => a.area === 'Downtown' && BR.passPlace(a, Fx))
+      .sort((a, b) => ((DT_ORDER.indexOf(a.cat) + 1 || 99) - (DT_ORDER.indexOf(b.cat) + 1 || 99)) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));
+    const R = ((BR.D.dining && BR.D.dining.items) || []).filter(r => r.area === 'Downtown' && BR.passPlace(r, Fx));
+    const eat = R.filter(r => r.kind !== 'bar').sort((a, b) => (!!b.top - !!a.top) || a.n.localeCompare(b.n));
+    const drink = R.filter(r => r.kind === 'bar').sort((a, b) => (!!b.top - !!a.top) || a.n.localeCompare(b.n));
+    const sub = (t, n, id) => '<div class="dt-h"><h3>' + t + '</h3><span class="count">' + n + '</span></div><div class="grid" id="' + id + '"></div>';
+    el.innerHTML = '<div class="dt-tips">' +
+      '<p><b>Getting there:</b> about 15 minutes from Fontainebleau by car or rideshare (4 miles north). The Deuce bus runs 24 hours down the Strip to downtown.</p>' +
+      '<p><b>Fremont Street Experience:</b> free and open all night under the canopy, with light shows on the canopy screen every evening and free live music on its stages most nights.</p>' +
+      '<p><b>Fremont East &amp; the Arts District:</b> the cocktail bars and chef-owned restaurants locals go to, a short walk or ride from the canopy.</p></div>' +
+      sub('Museums &amp; things to do', A.length, 'dt-attr') + sub('Shows &amp; events downtown · ' + esc(BR.rangeLabel()), shows.length, 'dt-shows') +
+      sub('Restaurants &amp; quick bites', eat.length, 'dt-eat') + sub('Bars, lounges &amp; sportsbooks', drink.length, 'dt-drink');
+    $('#dt-attr').innerHTML = A.map(a => BR.attrCard(a, BR.F.from)).join('') || empty('Nothing matches these filters.', 'sm');
+    lazyGrid($('#dt-shows'), shows, BR.showCard, 'No downtown shows in these dates with the current filters.');
+    $('#dt-eat').innerHTML = eat.map(BR.dinCard).join('') || empty('Nothing matches these filters.', 'sm');
+    $('#dt-drink').innerHTML = drink.map(BR.dinCard).join('') || empty('Nothing matches these filters.', 'sm');
+    $('#dt-sub').textContent = A.length + ' things to do, ' + shows.length + ' shows & events, ' + R.length + ' places to eat & drink · Fremont Street, Fremont East and the Arts District';
   };
   BR.updTxt = u => {
     if (!u) return '';
@@ -522,11 +624,19 @@
     $('.modal-x', m).focus();
   };
   BR.closeModal = function () { $('#modal').hidden = true; document.body.classList.remove('noscroll'); };
-  function guestBlock(g, tags) {
-    const gl = (g || []).map(x => BR.GUEST_LABEL[x]).filter(Boolean);
-    return (gl.length ? '<div class="m-sec"><h5>Good for</h5><div class="gchips">' + gl.map(x => '<span>' + esc(x) + '</span>').join('') + '</div></div>' : '') +
-      ((tags || []).length ? '<div class="m-sec"><h5>Tags</h5><div class="gchips tags">' + tags.map(x => '<span>' + esc(String(x).replace(/-/g, ' ')) + '</span>').join('') + '</div></div>' : '');
+  // every guest type and tag is a button: it opens everything else that shares it, the same as typing it in the search
+  const fchip = (q, label) => '<button type="button" class="fchip" data-find="' + esc(q) + '" title="Show everything: ' + esc(label) + '">' + esc(label) + '</button>';
+  function guestBlock(g, tags, lead) {
+    const gl = (g || []).filter(x => BR.GUEST_LABEL[x]);
+    const tg = BR.uniq((lead || []).concat((tags || []).map(x => String(x).replace(/-/g, ' ').trim())).filter(Boolean));
+    return (tg.length ? '<div class="m-sec"><h5>Tags <small>tap one to see everything with it</small></h5><div class="gchips tags">' + tg.map(x => fchip(x, x)).join('') + '</div></div>' : '') +
+      (gl.length ? '<div class="m-sec"><h5>Good for <small>tap one to see everything for that guest</small></h5><div class="gchips">' + gl.map(x => fchip('@g:' + x, BR.GUEST_LABEL[x])).join('') + '</div></div>' : '');
   }
+  const reviews = (n, where) => '<p class="fine m-rev">Reviews: ' + ext('https://www.tripadvisor.com/Search?q=' + encodeURIComponent(n + ' Las Vegas'), 'Tripadvisor', 'lnk') + ' · ' +
+    ext('https://www.yelp.com/search?find_desc=' + encodeURIComponent(n + (where ? ' ' + where : '')) + '&find_loc=' + encodeURIComponent('Las Vegas, NV'), 'Yelp', 'lnk') + ' · ' +
+    ext('https://www.google.com/search?q=' + encodeURIComponent(n + ' ' + (where || '') + ' Las Vegas reviews'), 'Google', 'lnk') + '</p>';
+  const WALK = new Set(['Fontainebleau', 'Sahara', 'Circus Circus', 'Resorts World', 'Wynn & Encore', 'Las Vegas Convention Center']);
+  BR.walkable = p => WALK.has(p);
   function guidePattern(s) {
     const G = BR.D.guide || {};
     return '<div class="m-sec"><h5>Weekly pattern · ' + esc(G.label || 'desk show guide') + '</h5><div class="gpat">' + (G.days || []).map((d, i) =>
@@ -543,18 +653,34 @@
     const list = occs.map(x => '<li class="' + (x.d >= F.from && x.d <= F.to ? 'inr' : '') + (x.id === focusId ? ' focus' : '') + '"><span class="md">' +
       esc(BR.fmtDay(x.d)) + '</span><span class="mt">' + BR.timeHtml(x) + '</span>' + BR.risk(x) + addBtn('o:' + x.id, '', x.t, x.d) + '</li>').join('');
     const cls = ref.fb ? 'fb' : ref.top ? 'top' : BR.isAdult(ref) ? 'adult' : '';
+    if (!ref.prop) Object.assign(ref, BR.propOf(ref.h, ref.v));
+    // what it is and where, always: the source's own words, Vegas.com's, the desk's note, or a plain line built from the listing
+    const vi = BR.vcInfo(ref) || {}, about = BR.aboutOf(ref), facts = [];
+    if (vi.len) facts.push('Run time ' + vi.len);
+    if (vi.age) facts.push('Ages ' + vi.age);
+    if (vi.p) facts.push('Tickets from $' + vi.p + ' on Vegas.com');
+    if (vi.r) facts.push('★ ' + vi.r + ' from ' + vi.rc.toLocaleString() + ' Vegas.com reviews');
+    const where = BR.venueTxt(ref) + (ref.area && ref.area !== 'Fontainebleau' ? ' · ' + ref.area : '') + (BR.walkable(ref.prop) && !ref.fb ? ' · a short walk from Fontainebleau' : '');
+    const own = ref.u && !/\/\/(www\.)?vegas\.com\//i.test(ref.u) ? safeUrl(ref.u) : '', vc = BR.vcUrl(ref);
+    const links = (ref.bravo ? bravoBtn(ref.t, true) : '') + (BR.tmOk(ref) ? ext(BR.tmHref(ref), 'Ticketmaster', 'btn tm') : '') +
+      (vc ? ext(vc, 'Vegas.com', 'btn vc', 'This show on Vegas.com') : '') + (own ? ext(own, TICKET_CATS.has(ref.cat) && !ref.free ? 'Official site' : 'Details', 'btn ghost') : '') +
+      (ref.alt || []).filter(a => !/\/\/(www\.)?vegas\.com\//i.test(a.u)).map(a => ext(safeUrl(a.u), esc(a.s), 'btn ghost')).join('');
+    const lead = [BR.catLabel(ref.cat).split(' · ')[0]].concat(ref.area === 'Downtown' ? ['downtown'] : [], BR.walkable(ref.prop) ? ['walk from Fontainebleau'] : [], ref.free ? ['free'] : []);
     BR.openModal('<div class="m-head ' + cls + '">' + (ref.fb ? RIBBON : '') + '<div class="eyebrow">' + esc(BR.catLabel(ref.cat)) + '</div><h3>' + esc(ref.t) +
       '</h3><div class="m-venue">' + esc(BR.venueTxt(ref)) + '</div><div class="badges">' + badges(ref) + '</div></div>' +
-      '<div class="m-grid"><div class="m-main"><div class="m-sec"><h5>Dates &amp; times <small>' + occs.length + ' upcoming' + (inR ? ' · ' + inR + ' in the selected dates' : '') +
+      '<div class="m-grid"><div class="m-main"><div class="m-sec m-about"><h5>What it is</h5><p>' + esc(about || BR.whatIs(ref)) + '</p>' +
+      (about ? '<p class="fine">' + esc(BR.whatIs(ref)) + '</p>' : '') + (facts.length ? '<p class="m-facts">' + facts.map(esc).join(' · ') + '</p>' : '') + '</div>' +
+      '<div class="m-sec"><h5>Dates &amp; times <small>' + occs.length + ' upcoming' + (inR ? ' · ' + inR + ' in the selected dates' : '') +
       '</small></h5>' + (occs.length ? '<ul class="m-dates">' + list + '</ul>' : '<p class="muted">No upcoming dates in the listings. Check with the box office.</p>') + '</div>' +
       (gs ? guidePattern(gs) : '') + (ref.feat ? '<div class="m-sec"><h5>Also billed</h5><p>' + esc(ref.feat.join(' · ')) + '</p></div>' : '') +
-      (ref.note ? '<div class="m-sec"><h5>Desk note</h5><p>' + esc(ref.note) + '</p></div>' : '') + guestBlock(ref.g, ref.tags) + '</div>' +
+      (ref.note && ref.note !== about ? '<div class="m-sec"><h5>Desk note</h5><p>' + esc(ref.note) + '</p></div>' : '') + guestBlock(ref.g, ref.tags, lead) + '</div>' +
       '<div class="m-side"><div class="m-sec m-risk"><h5>Sell-out risk' + (o ? ' · ' + esc(BR.fmtDay(o.d)) : '') + '</h5>' + BR.risk(ref, true) + '<ul>' +
       (ref.why || []).map(w => '<li>' + esc(w) + '</li>').join('') + '</ul><p class="fine">An estimate from the listings, the calendar and the news, not live inventory. Check availability before quoting.</p></div>' +
-      '<div class="m-sec m-links"><h5>Tickets &amp; links</h5>' + bravoBtn(ref.t, ref.bravo) + (ref.free ? '' : ext(BR.tmHref(ref), 'Ticketmaster', 'btn tm') + ext(vcHref(ref.t), 'Vegas.com', 'btn ghost', 'Find this show on Vegas.com')) +
-      (ref.u ? ext(safeUrl(ref.u), 'Official site', 'btn ghost') : '') + (ref.alt || []).map(a => ext(safeUrl(a.u), esc(a.s), 'btn ghost')).join('') +
-      ext(BR.ytHref(ref.t, ref.cat === 'sports' ? 'highlights' : ''), icon('play') + 'YouTube', 'btn ghost') + ext(BR.mapHref(ref.t, whereOf(ref)), icon('pin') + 'Map', 'btn ghost') + '</div>' +
-      '<p class="fine">Source: ' + esc((ref.srcs || [ref.src || 'Desk show guide']).filter(Boolean).join(' · ')) + (ref.age ? ' · Ages ' + esc(ref.age) : '') + '</p></div></div>');
+      '<div class="m-sec m-links"><h5>Tickets &amp; links</h5>' + (links || ext(BR.lookHref(ref.t, ref.prop || ref.v), 'Look it up', 'btn ghost', 'Search for this listing by its exact name and place')) +
+      (PERF.has(ref.cat) ? ext(BR.ytHref(ref.t, ref.cat === 'sports' ? 'highlights' : ''), icon('play') + 'YouTube', 'btn ghost') : '') +
+      ext(BR.mapHref(ref.v || ref.t, evWhere(ref)), icon('pin') + 'Map', 'btn ghost') + '</div>' +
+      '<div class="m-sec"><h5>Where</h5><p>' + esc(where) + '</p></div>' +
+      '<p class="fine">Source: ' + esc((ref.srcs || [ref.src || 'Desk show guide']).filter(Boolean).join(' · ')) + '</p></div></div>');
   };
   BR.openAttr = function (id) {
     const a = BR.attrById.get(id); if (!a) return;
@@ -564,11 +690,13 @@
       '<div class="m-grid"><div class="m-main"><div class="m-sec"><h5>Hours</h5><p>' + esc(a.hrs) + '</p>' +
       (st.open ? '' : '<p class="warn">' + esc(st.why) + ' (' + esc(BR.fmtDay(BR.F.from)) + ')</p>') +
       (a.season ? '<p class="fine">Season: ' + esc(BR.fmtShort(a.season.from)) + ' – ' + esc(BR.fmtShort(a.season.to)) + '</p>' : '') + '</div>' +
-      (a.note ? '<div class="m-sec"><h5>Concierge note</h5><p>' + esc(a.note) + '</p></div>' : '') + guestBlock(a.g, a.tags) + '</div>' +
+      (a.d ? '<div class="m-sec m-about"><h5>What it is</h5><p>' + esc(a.d) + '</p></div>' : '') +
+      (a.note ? '<div class="m-sec"><h5>Concierge note</h5><p>' + esc(a.note) + '</p></div>' : '') +
+      guestBlock(a.g, a.tags, [(ACAT[a.cat] || '').split(' & ')[0].toLowerCase()].concat(a.area === 'Downtown' ? ['downtown'] : [], BR.walkable(BR.placeProp(a)) && !a.fb ? ['walk from Fontainebleau'] : [])) + '</div>' +
       '<div class="m-side"><div class="m-sec"><h5>Price · ages</h5><p>' + esc(a.price || '—') + ' · ' + esc(a.age === 'All' ? 'All ages' : a.age || 'All ages') + '</p></div>' +
-      '<div class="m-sec m-links"><h5>Book &amp; links</h5>' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Official site', 'btn ghost') : '') +
+      '<div class="m-sec m-links"><h5>Book &amp; links</h5>' + (a.bravo ? bravoBtn(a.n, true) : '') + (a.u ? ext(safeUrl(a.u), 'Official site', 'btn ghost') : ext(BR.lookHref(a.n, where), 'Look it up', 'btn ghost')) +
       ext(BR.ytHref(a.n), icon('play') + 'YouTube', 'btn ghost') + ext(BR.mapHref(a.n, where), icon('pin') + 'Map', 'btn ghost') +
-      '<button type="button" class="btn gold" data-act="add" data-ref="a:' + esc(a.id) + '">' + icon('plus') + 'Add to itinerary</button></div>' +
+      '<button type="button" class="btn gold" data-act="add" data-ref="a:' + esc(a.id) + '">' + icon('plus') + 'Add to itinerary</button></div>' + reviews(a.n, where) +
       '<p class="fine">' + (a.ver ? 'Hours verified ' + esc(BR.fmtShort(a.ver)) + '.' : 'Hours from public listings: confirm before quoting.') + '</p></div></div>');
   };
   BR.openDining = function (id) {
@@ -576,11 +704,16 @@
     const where = r.h && r.h !== r.n ? r.h : '';
     BR.openModal('<div class="m-head ' + (r.fb ? 'fb' : r.top ? 'top' : '') + '">' + (r.fb ? RIBBON : '') + '<div class="eyebrow">' + esc(KIND[r.kind] || r.kind) + ' · ' + esc(r.area) +
       '</div><h3>' + esc(r.n) + '</h3><div class="m-venue">' + esc([where, r.chef ? 'Chef ' + r.chef : ''].filter(Boolean).join(' · ')) + '</div><div class="badges">' + placeBadges(r) + '</div></div>' +
-      '<div class="m-grid"><div class="m-main"><div class="m-sec"><h5>Hours</h5><p>' + esc(r.hrs || '') + '</p></div>' +
-      '<div class="m-sec"><h5>Cuisine · meals · price</h5><p>' + esc((r.cuisine || []).join(', ')) + ' · ' + esc((r.meal || []).map(m => MEAL[m] || m).join(', ')) + ' · ' + esc(r.price || '') + '</p></div>' +
-      (r.note ? '<div class="m-sec"><h5>Concierge note</h5><p>' + esc(r.note) + '</p></div>' : '') + guestBlock(r.g, r.tags) + '</div>' +
-      '<div class="m-side"><div class="m-sec m-links"><h5>Reserve &amp; links</h5>' + reserveBtn(r) + (r.u ? ext(safeUrl(r.u), 'Official site', 'btn ghost') : '') +
+      '<div class="m-grid"><div class="m-main">' + (r.d ? '<div class="m-sec m-about"><h5>What to expect</h5><p>' + esc(r.d) + '</p>' +
+      ((r.known || []).length ? '<p class="m-facts">Known for: ' + r.known.map(esc).join(' · ') + '</p>' : '') + '</div>' : '') +
+      '<div class="m-sec"><h5>Hours</h5><p>' + esc(r.hrs || '') + '</p></div>' +
+      '<div class="m-sec"><h5>Cuisine · meals · price</h5><div class="gchips">' + (r.cuisine || []).map(c => fchip(c.toLowerCase(), c)).join('') +
+      (r.meal || []).map(m => fchip((MEAL[m] || m).toLowerCase(), MEAL[m] || m)).join('') + (r.price ? '<span>' + esc(r.price) + '</span>' : '') + '</div></div>' +
+      (r.note ? '<div class="m-sec"><h5>Concierge note</h5><p>' + esc(r.note) + '</p></div>' : '') +
+      guestBlock(r.g, r.tags, [].concat(r.area === 'Downtown' ? ['downtown'] : [], BR.walkable(BR.placeProp(r)) && !r.fb ? ['walk from Fontainebleau'] : [])) + '</div>' +
+      '<div class="m-side"><div class="m-sec m-links"><h5>Reserve &amp; links</h5>' + reserveBtn(r) + menuBtn(r) + (r.u ? ext(safeUrl(r.u), 'Official site', 'btn ghost') : '') +
       ext(BR.mapHref(r.n, where), icon('pin') + 'Map', 'btn ghost') + '<button type="button" class="btn gold" data-act="add" data-ref="r:' + esc(r.id) + '">' + icon('plus') + 'Add to itinerary</button></div>' +
+      reviews(r.n, where) +
       '<p class="fine">' + (r.ver ? 'Hours verified ' + esc(BR.fmtShort(r.ver)) + '.' : 'Hours from public listings: confirm before booking.') + ' Booking links use ' +
       esc(BR.fmtDay(BR.resParams().d)) + ', ' + esc(BR.to12(BR.resParams().tm)) + ', party of ' + BR.resParams().p + '.</p></div></div>');
   };
