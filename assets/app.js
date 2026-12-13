@@ -311,6 +311,13 @@
         '" data-open="' + esc(x.ref) + '"><b>' + (x.fb ? BR.icon('star') + ' ' : '') + esc(x.t) + (g === 'Shows & events' && inStay(x) ? ' <em>in their dates</em>' : '') + '</b><span>' + esc(x.sub) + '</span></button>').join('') +
         (r.length > 8 ? '<button type="button" class="qmore" data-find="' + esc(q.trim()) + '">+' + (r.length - 8) + ' more · show them all</button>' : '') + '</div>';
     });
+    // the Las Vegas news that names what was typed (every word of it), Fontainebleau first, newest next
+    const nw = BR.fold(dq ? dq.rest : q).replace(APOS, '').split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !QSTOP.has(w));
+    const nws = nw.length ? ((BR.D.news && BR.D.news.items) || []).filter(n => { const t = ' ' + BR.fold(n.t).replace(APOS, '').replace(/[^a-z0-9]+/g, ' '); return nw.every(w => t.includes(' ' + w)); })
+      .sort((a, b) => (b.fb || 0) - (a.fb || 0) || b.ts - a.ts).slice(0, 4) : [];
+    if (nws.length) html += '<div class="qg"><div class="qg-h">In the Las Vegas news <span>' + nws.length + '</span></div>' + nws.map(n => '<a class="qr qn" href="' +
+      esc(BR.safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer"><b>' + (n.fb ? BR.icon('star') + ' ' : '') + esc(n.t) + '</b><span>' + esc((n.s || '') +
+      (n.tab ? ' · ' + n.tab : '')) + '</span></a>').join('') + '</div>';
     box.innerHTML = html || '<div class="qnone">No matches for “' + esc(q) + '”. Try one word: steak, brunch, burlesque, kids, rooftop, museum…</div>';
     box.hidden = false;
   }

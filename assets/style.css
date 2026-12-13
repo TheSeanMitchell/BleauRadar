@@ -775,3 +775,6 @@ kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; padding: 2px 6px; bord
 .to-top.show { opacity: 1; pointer-events: auto; }
 body.rs-open .to-top { display: none; }
 @media print { .to-top { display: none !important; } }
+
+/* news stories in the search dropdown open the story */
+.qr.qn { display: block; text-decoration: none; }
