@@ -426,8 +426,8 @@
         'Type what the guest says in the search box: <b>steak</b>, <b>brunch</b>, <b>kids</b>, <b>rooftop</b>, <b>comedy tonight</b>, <b>magic tomorrow</b>, or a show or a name. Small typos are fine.',
         'Press <kbd>/</kbd> to jump to the search box, <kbd>Enter</kbd> to see everything that matches, <kbd>Esc</kbd> to close a window.',
         'An empty search box shows <b>Quick asks</b>: one tap for Tonight, steak, brunch, kids, free and the other questions the desk hears most.',
-        'At the start of a shift, read <b>Today at the desk</b> at the top of the overview: the weather and sunset, tonight at Fontainebleau, what is open on property now, big crowds and traffic, what to book first, the hotel\'s offers and the news to know. <b>Print</b> puts it on paper.',
-        '<b>Open now</b> (a Quick ask) lists every restaurant, cafe, bar and club open this minute by its listed hours, Fontainebleau first. A search also shows the Las Vegas news that names what you typed.',
+        'At the start of a shift, read <b>Today at the desk</b> at the top of the overview: the weather and sunset, tonight at Fontainebleau, what is open on property now, big crowds and traffic, what to book first, the hotel\'s offers and the news to know. <b>Copy</b> puts it in the team chat or an email; <b>Print</b> puts it on paper.',
+        '<b>Open now</b> (a Quick ask) lists every restaurant, cafe, bar and club open this minute by its listed hours, Fontainebleau first. Typing <b>open now</b> or <b>what\'s open</b> opens it too. A search also shows the Las Vegas news and the Fontainebleau offers that name what you typed.',
         'Set the guest\u2019s <b>Arriving</b> and <b>Departing</b> dates and tap a <b>guest type</b>: every section then shows what fits that stay.',
       ].map(li).join('') + '</ul></div>' +
       '<div class="m-sec help"><h5>Help the guest</h5><ul>' + [
