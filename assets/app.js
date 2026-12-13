@@ -61,7 +61,17 @@
     } else setRange(BR.addDays(F.from, dir * n), BR.addDays(F.to, dir * n), F.span);
   }
   function buildFinder() {
-    $('#guest-chips').innerHTML = BR.GUESTS.map(g => BR.chip(g[0], g[1], null, false, 'guest')).join('');
+    // the guest types the desk is asked for most show first; the rest open with "+ more" (a chosen one always shows)
+    const TOP_G = /^(First time|Date night|Anniversary|Bachelor party|Bachelorette|Family with kids|Large group|Business|VIP|Value-minded|Sports fan|Foodie|Party crowd|Older couple)/;
+    const extra = BR.GUESTS.filter(g => !TOP_G.test(g[1])).length;
+    $('#guest-chips').innerHTML = BR.GUESTS.map(g => BR.chip(g[0], g[1], null, false, 'guest').replace('class="chip', 'class="chip' + (TOP_G.test(g[1]) ? '' : ' gx'))).join('') +
+      (extra ? '<button type="button" class="chip gmore" id="g-more" aria-expanded="false">+ ' + extra + ' more guest types</button>' : '');
+    const gm = $('#g-more');
+    if (gm) gm.addEventListener('click', e => {
+      e.stopPropagation();
+      const on = $('#guest-chips').classList.toggle('all');
+      gm.setAttribute('aria-expanded', String(on)); gm.textContent = on ? 'Fewer guest types' : '+ ' + extra + ' more guest types';
+    });
     $('#f-cat').innerHTML = '<option value="">All show types</option>' + BR.CATS.map(c => '<option value="' + c[0] + '">' + esc(c[1]) + '</option>').join('');
     $('#f-prop').innerHTML = '<option value="">All resorts &amp; venues</option>' + BR.AREAS.map(a => {
       const ps = BR.PROPS.filter(p => p[1] === a);

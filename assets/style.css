@@ -764,3 +764,8 @@ kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; padding: 2px 6px; bord
   body.printing-brief .bx { break-inside: avoid; }
   body:not(.printing-brief) #brief { display: none; }
 }
+
+/* guest finder: the most-asked guest types first, the rest behind "+ more" */
+#guest-chips:not(.all) .chip.gx:not(.on) { display: none; }
+.chip.gmore { border-style: dashed; color: var(--gold); font-weight: 700; background: transparent; }
+@media print { .chip.gmore { display: none; } }
