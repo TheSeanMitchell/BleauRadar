@@ -1,22 +1,22 @@
 {
- "built_utc": "2026-12-17T10:39:24Z",
- "build_seconds": 94.7,
- "events": 9013,
- "next_7_days": 786,
- "next_30_days": 2671,
- "next_90_days": 5737,
- "fontainebleau_events": 80,
+ "built_utc": "2026-12-17T11:46:05Z",
+ "build_seconds": 87.0,
+ "events": 8980,
+ "next_7_days": 787,
+ "next_30_days": 2637,
+ "next_90_days": 5704,
+ "fontainebleau_events": 81,
  "venues": 234,
  "by_group": {
-  "show": 748,
-  "comedy": 2074,
+  "show": 712,
+  "comedy": 2076,
   "adult": 1272,
   "attraction": 412,
   "dayclub": 42,
   "festival": 731,
   "theater": 2764,
   "concert": 669,
-  "lounge": 18,
+  "lounge": 19,
   "sports": 127,
   "nightclub": 139,
   "wellness": 1,
@@ -26,30 +26,28 @@
  "news": 320,
  "ticketmaster_key": false,
  "sources": {
-  "Concerts.Vegas later pages": "read now",
-  "Party Portal Vegas scrapers": 1174,
-  "Concerts.Vegas later-page events": 0,
-  "Fontainebleau calendar": 30,
+  "Concerts.Vegas later pages": "from the cache of 2026-12-13 02:33 UTC",
+  "Party Portal Vegas scrapers": 1173,
+  "Fontainebleau calendar": 76,
   "Ticketmaster": "no key",
   "Vegas4Locals": 1109,
-  "Fontainebleau calendar (kept from the last build)": 40,
   "Vegas.com shows read": "45 this run, 235 of 235 on file",
-  "Vegas.com performances": 2389,
-  "just announced": 166,
-  "listed in the last 7 days": 166,
-  "news raw": 3074,
-  "news kept": 338,
+  "Vegas.com performances": 2332,
+  "just announced": 165,
+  "listed in the last 7 days": 165,
+  "news raw": 3071,
+  "news kept": 327,
   "news filtered": {
-   "not a concierge topic": 178,
    "off-topic": 392,
-   "not Vegas": 1205,
+   "not Vegas": 1193,
+   "not a concierge topic": 175,
    "promo": 32,
    "stale or copy site": 73
   },
   "trends": 10,
   "fb offers": 7,
   "buzz marks": 0,
-  "kept from the last good Concerts.Vegas read": 5704
+  "kept from the last good Concerts.Vegas read": 5707
  },
  "party_portal_sources": {
   "Concerts.Vegas t-mobile-arena": 20,
@@ -166,7 +164,7 @@
   "Concerts.Vegas pegasus-showroom-at-alexis-park": 20,
   "Concerts.Vegas the-chelsea-at-the-cosmopolitan-of-las-vegas-events": 30,
   "Concerts.Vegas the-theatre-at-resorts-world-las-vegas-events": 17,
-  "Concerts.Vegas nicholas-j-horn-theatre": 3,
+  "Concerts.Vegas nicholas-j-horn-theatre": 2,
   "Concerts.Vegas xs-nightclub-at-wynn-las-vegas": 18,
   "Concerts.Vegas omnia-las-vegas-at-caesars-palace": 0,
   "Concerts.Vegas planet-hollywood": 30,
@@ -218,9 +216,7 @@
   "No Cover las-vegas-hip-hop-club": 0,
   "No Cover las-vegas-dayclub": 0,
   "Wynn Nightlife XS (official)": 31,
-  "Las Vegas (merged)": 1174
+  "Las Vegas (merged)": 1173
  },
- "errors": {
-  "Fontainebleau calendar": "HTTP Error 525: <none>"
- }
+ "errors": {}
 }
