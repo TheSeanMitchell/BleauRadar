@@ -79,7 +79,7 @@ h1, h2, h3, h4, h5 { margin: 0; }
 .finder { background: #fff; border-bottom: 1px solid var(--line); }
 .finder-in { max-width: 1440px; margin: 0 auto; padding: 18px 28px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .f-row { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; }
-.f-label { width: 92px; flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+.f-label { width: 118px; flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { height: 32px; padding: 0 13px; border-radius: 16px; border: 1px solid var(--line); background: #fff; color: var(--ink-2); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s; }
 .chip:hover { border-color: var(--gold-line); background: var(--gold-soft); }
@@ -787,3 +787,15 @@ body.rs-open .to-top { display: none; }
 .onstage li:hover { background: var(--bg); }
 .onstage li b { color: var(--navy); margin-right: 6px; }
 .onstage li.more { cursor: default; color: var(--muted, #5F6878); font-style: italic; }
+
+/* the finder as three plain steps: a number, the name, and the question it answers */
+.f-n { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 6px; border-radius: 50%; background: var(--gold); color: var(--navy); font-style: normal; font-size: 10px; letter-spacing: 0; vertical-align: 1px; }
+.f-label small { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted, #5F6878); line-height: 1.25; }
+.g-def { flex-basis: 100%; margin: 6px 0 0 118px; padding: 8px 12px; border-left: 3px solid var(--gold); background: var(--bg); border-radius: 0 8px 8px 0; font-size: 13px; line-height: 1.5; }
+.f-reset { border: 1px solid var(--gold); background: var(--navy); color: var(--gold-light, #E8DCB5); font-weight: 800; font-size: 12.5px; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.f-sumrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.f-sumrow .f-sum { flex: 1 1 auto; }
+.f-go { flex: none; font-weight: 800; font-size: 13px; color: var(--navy); background: var(--gold); padding: 7px 14px; border-radius: 999px; text-decoration: none; }
+@media (max-width: 760px) { .g-def { margin-left: 0; } }
+@media print { .f-go, .f-reset { display: none !important; } }
+.tog[hidden] { display: none !important; }

@@ -82,7 +82,7 @@
   <section class="finder" id="finder" aria-label="Guest finder">
     <div class="finder-in">
       <div class="f-row">
-        <span class="f-label">Guest stay</span>
+        <span class="f-label"><i class="f-n">1</i>Guest stay<small>When are they here?</small></span>
         <div class="chips">
           <button type="button" class="chip" data-chip="when" data-v="today">Today</button>
           <button type="button" class="chip" data-chip="when" data-v="tomorrow">Tomorrow</button>
@@ -99,12 +99,13 @@
         <button type="button" class="f-toggle" id="f-toggle" aria-expanded="false" aria-controls="finder"><svg class="i" aria-hidden="true"><use href="#i-filter"></use></svg>Guest &amp; filters</button>
       </div>
       <div class="f-row f-guests">
-        <span class="f-label">Guest type</span>
+        <span class="f-label"><i class="f-n">2</i>Guest type<small>Who are they? Tap one or more</small></span>
         <div class="chips" id="guest-chips"></div>
-        <label class="tog small"><input type="checkbox" id="f-gall"> Match every selected type</label>
+        <label class="tog small" hidden><input type="checkbox" id="f-gall"> Only what fits every type I picked</label>
+        <div class="g-def" id="g-def" hidden></div>
       </div>
       <div class="f-row f-more">
-        <span class="f-label">Refine</span>
+        <span class="f-label"><i class="f-n">3</i>Refine<small>Optional: narrow it down</small></span>
         <label class="sel">Show type <select id="f-cat"></select></label>
         <label class="sel">Resort / venue <select id="f-prop"></select></label>
         <label class="sel">Area <select id="f-area"></select></label>
@@ -114,9 +115,9 @@
         <label class="tog"><input type="checkbox" id="f-top"> Top tier only</label>
         <label class="tog"><input type="checkbox" id="f-bravo"> BRAVO only</label>
         <span class="f-count" id="f-count"></span>
-        <button type="button" class="link-btn" id="f-reset" hidden>Clear filters</button>
+        <button type="button" class="f-reset" id="f-reset" hidden>↺ Start over for the next guest</button>
       </div>
-      <div class="f-sum" id="f-sum" aria-live="polite"></div>
+      <div class="f-sumrow"><div class="f-sum" id="f-sum" aria-live="polite"></div><a class="f-go" href="#calendar">See the matches ↓</a></div>
     </div>
   </section>
 

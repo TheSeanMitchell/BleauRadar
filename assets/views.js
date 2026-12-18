@@ -262,8 +262,8 @@
   const has = (r, t) => (r.tags || []).some(x => x.toLowerCase().replace(/\s+/g, '-') === t);
   const SPECIALS = [
     ['romantic', 'Romantic · date night', r => has(r, 'romantic') || (r.g || []).includes('romance')],
-    ['proposal', 'Proposal-worthy', r => has(r, 'proposal') || (r.g || []).includes('engaged')],
-    ['anniversary', 'Anniversary · celebration', r => (r.g || []).includes('anniversary') || has(r, 'celebration') || has(r, 'special-occasion')],
+    ['proposal', 'Proposal-worthy', r => has(r, 'proposal') || (r.g || []).includes('romance')],
+    ['anniversary', 'Anniversary · celebration', r => (r.g || []).includes('romance') || has(r, 'celebration') || has(r, 'special-occasion')],
     ['chef', 'Celebrity chef', r => !!r.chef || has(r, 'celebrity-chef') || has(r, 'michelin-pedigree')],
     ['views', 'Views', r => (r.tags || []).some(t => /view/i.test(t))],
     ['gem', 'Hidden gems & local favorites', r => has(r, 'hidden-gem') || has(r, 'local-favorite')],

@@ -202,52 +202,83 @@ window.BR = window.BR || {};
     ['attraction', 'Exhibits & Experiences'], ['adult', 'Adults Only · Burlesque & Revues'],
   ];
   const CAT_LABEL = Object.fromEntries(CATS);
+  // guest types: 21 pointed ones, each with one line saying what it brings up (Audit #001 found "Large group" on 199 of 209 shows)
   const GUESTS = [
-    ['first-timer', 'First time in Vegas'], ['first-fb', 'First stay at Fontainebleau'], ['veteran', 'Vegas veteran'],
-    ['couple-young', 'Young couple'], ['couple-mid', 'Middle-aged couple'], ['couple-older', 'Older couple · seniors'],
-    ['romance', 'Date night & romance'], ['engaged', 'Proposal · engaged'], ['newlyweds', 'Newlyweds · honeymoon'], ['anniversary', 'Anniversary'],
-    ['bachelor', 'Bachelor party'], ['bachelorette', 'Bachelorette party'], ['guys', "Guys' night"], ['ladies', "Ladies' night"], ['party', 'Party crowd'],
-    ['family', 'Family with kids'], ['teens', 'Teens'], ['group', 'Large group'], ['business', 'Business · convention'],
-    ['vip', 'VIP · luxury'], ['budget', 'Value-minded'], ['sports', 'Sports fan'], ['active', 'Athletic · active'],
-    ['thrill', 'Thrill seeker'], ['music', 'Music lover'], ['foodie', 'Foodie'], ['culture', 'Arts & culture'],
-    ['relax', 'Relax & recharge'], ['photo', 'Photo spots'], ['access', 'Easy mobility'], ['lgbtq', 'LGBTQ+'],
+    ['first-timer', 'First time in Vegas'], ['romance', 'Date night · anniversary'], ['family', 'Family · kids & teens'],
+    ['bachelor', "Bachelor · guys' trip"], ['bachelorette', "Bachelorette · girls' trip"], ['party', 'Party · clubs & pools'],
+    ['group', 'Big group (8+)'], ['business', 'Business · convention'], ['vip', 'VIP · big spender'], ['budget', 'Free & cheap'],
+    ['sports', 'Sports fan'], ['foodie', 'Foodie'],
+    ['couple-older', 'Older guests · easy pace'], ['music', 'Music lover'], ['culture', 'Arts & culture'], ['thrill', 'Thrills & active'],
+    ['relax', 'Spa, pool & relax'], ['photo', 'Photo spots'], ['access', 'Easy mobility'], ['lgbtq', 'LGBTQ+'], ['veteran', 'Been before · something new'],
   ];
   const GUEST_LABEL = Object.fromEntries(GUESTS);
-  const CAT_G = {   // who a live listing suits, when the listing itself does not say
-    concert: ['music', 'couple-young', 'couple-mid', 'group', 'guys', 'ladies', 'veteran', 'first-timer'],
-    headliner: ['music', 'couple-mid', 'couple-older', 'first-timer', 'veteran', 'vip', 'romance'],
-    cirque: ['first-timer', 'first-fb', 'family', 'teens', 'couple-mid', 'couple-older', 'culture', 'romance', 'anniversary', 'newlyweds', 'vip', 'business', 'access'],
-    production: ['first-timer', 'couple-mid', 'couple-older', 'family', 'group', 'culture', 'business', 'access'],
-    comedy: ['couple-young', 'couple-mid', 'group', 'guys', 'ladies', 'bachelor', 'bachelorette', 'budget', 'veteran', 'business', 'access'],
-    magic: ['family', 'teens', 'first-timer', 'couple-mid', 'couple-older', 'group', 'business', 'access'],
-    tribute: ['couple-mid', 'couple-older', 'music', 'budget', 'veteran', 'group', 'access'],
-    adult: ['bachelor', 'bachelorette', 'ladies', 'guys', 'party', 'couple-young', 'group'],
-    sports: ['sports', 'guys', 'group', 'family', 'teens', 'business', 'veteran', 'active'],
-    nightlife: ['party', 'bachelor', 'bachelorette', 'guys', 'ladies', 'couple-young', 'vip', 'group', 'music'],
-    dayclub: ['party', 'bachelor', 'bachelorette', 'guys', 'ladies', 'couple-young', 'vip', 'group', 'relax'],
-    holiday: ['family', 'couple-young', 'couple-mid', 'couple-older', 'romance', 'first-timer', 'group', 'photo', 'budget'],
-    festival: ['group', 'music', 'couple-young', 'first-timer', 'veteran'],
-    attraction: ['family', 'first-timer', 'group', 'teens', 'culture', 'budget', 'photo'],
+  const GUEST_DEF = {
+    'first-timer': 'The Vegas classics: Sphere, Cirque du Soleil, big residencies, the fountains, the sign, the High Roller, signature restaurants.',
+    romance: 'Dinner with a view, Cirque and headliners, gondolas and quiet bars: dates, anniversaries, proposals, honeymoons.',
+    family: 'All-ages shows, family attractions and kid-friendly food; 18+ and 21+ listings never appear.',
+    bachelor: 'Clubs, pool parties, comedy, fights and games, steakhouses and burlesque for a guys’ trip.',
+    bachelorette: 'Male revues, clubs and dayclubs, drag, brunch, spas and party dinners for a girls’ trip.',
+    party: 'Nightclubs, dayclubs, club nights and late, loud dinners.',
+    group: 'Food halls, family-style and private dining, comedy, games and festivals that take a crowd.',
+    business: 'Conventions, near-LVCC and on-property dining, power steakhouses and quick polished bites.',
+    vip: 'Top-tier shows, $$$$ dining, bottle service, helicopters and private experiences.',
+    budget: 'Free sights, $ eats, food halls and tribute shows.',
+    sports: 'Games, fights, the rodeo, sportsbooks and bars to watch the game.',
+    foodie: 'Chef-driven, Michelin, tasting menus, omakase and food events.',
+    'couple-older': 'Headliners, tribute and magic shows, Cirque, musicals and calm dining.',
+    music: 'Concerts, residencies, festivals, tribute shows and live-music bars.',
+    culture: 'Symphony, ballet, Broadway, museums, galleries and the Arts District.',
+    thrill: 'Zip lines, SkyJump, helicopters, racing, golf and hikes.',
+    relax: 'Spas, pools and quiet lounges.',
+    'photo': 'Views, fountains, neon, the sign, holiday lights and rooftops.',
+    access: 'On property at Fontainebleau or easy, seated and close by.',
+    lgbtq: 'Drag, Pride and LGBTQ+ bars and shows.',
+    veteran: 'Downtown, the Arts District, speakeasies, classic old-Vegas rooms and hidden gems.',
+  };
+  // the old 31 types fold into the new ones, so the desk's curated lists keep working ("guys'/ladies' night" were too loose to mean a bachelor or bachelorette party)
+  const G_ALIAS = { teens: 'family', engaged: 'romance', newlyweds: 'romance', anniversary: 'romance', active: 'thrill' };
+  const normG = g => uniq((g || []).map(k => G_ALIAS[k] || k).filter(k => GUEST_LABEL[k]));
+  const CAT_G = {   // who a live listing suits when it does not say: pointed, never everyone
+    concert: ['music'],
+    headliner: ['music', 'first-timer', 'romance', 'couple-older'],
+    cirque: ['first-timer', 'romance', 'couple-older', 'culture', 'family'],
+    production: ['culture', 'couple-older', 'romance'],
+    comedy: ['group', 'bachelor'],
+    magic: ['first-timer', 'couple-older', 'family'],
+    tribute: ['music', 'couple-older', 'budget'],
+    adult: ['party'],
+    sports: ['sports', 'group'],
+    nightlife: ['party', 'bachelor', 'bachelorette', 'vip'],
+    dayclub: ['party', 'bachelor', 'bachelorette'],
+    holiday: ['family', 'photo', 'romance'],
+    festival: ['music', 'group', 'party'],
+    attraction: [],
   };
   // extra guest types a live listing earns from its own words
   const G_RX = [
-    [/\bdrag\b|rupaul|jinkx|\bpride\b|\bqueer|lgbt/i, ['lgbtq']],
+    [/\bdrag\b|rupaul|jinkx|\bpride\b|\bqueer|lgbt/i, ['lgbtq', 'bachelorette']],
     [/symphony|orchestra|ballet|nutcracker|opera|gospel|smith center|philharmonic|in concert|broadway|musical|museum|film festival|jazz/i, ['culture']],
     [/\bfree\b/i, ['budget']],
-    [/\bkids?\b|family|disney(?! adults?)|\bsanta\b(?! fe)|hot wheels|monster jam|ice show|on ice|puppet show|puppets\b|children/i, ['family', 'teens']],
-    [/new year|countdown|nye\b/i, ['party', 'romance', 'vip']],
+    [/\bkids?\b|family|disney(?! adults?)|\bsanta\b(?! fe)|hot wheels|monster jam|ice show|on ice|puppet show|puppets\b|children/i, ['family']],
+    [/new year|countdown|nye\b/i, ['party', 'vip', 'romance']],
     [/christmas|holiday|lights|winter/i, ['photo', 'family']],
-    [/rodeo|nfr|western|country|cowboy/i, ['guys', 'music']],
-    [/\brun\b|5k|marathon|golf|tournament|race|basketball|hockey|football|baseball|boxing|ufc|fight/i, ['sports', 'active']],
-    [/wine|beer|food|brunch|dinner|culinary|tasting|chef/i, ['foodie']],
+    [/rodeo|\bnfr\b|bull riding/i, ['sports', 'group']],
+    [/\brun\b|5k|marathon|golf|tournament|basketball|hockey|football|baseball|boxing|ufc|\bfight|soccer|raiders|golden knights|\baces\b/i, ['sports']],
+    [/racing|supercar|exotic car|drift|speedway|nascar/i, ['thrill', 'sports']],
+    [/wine|beer|culinary|tasting|chef|food festival|food truck/i, ['foodie']],
     [/convention|expo|\bces\b|trade show|summit|conference/i, ['business']],
+    [/male revue|magic mike|chippendales|thunder from down under|hunks/i, ['bachelorette', 'party']],
+    [/burlesque|absinthe|\bopium\b|fantasy|x country|topless|atomic saloon/i, ['bachelor', 'bachelorette', 'group']],
+    [/hypno/i, ['group', 'bachelorette']],
+    [/\broast\b|raunchy|uncensored/i, ['bachelor']],
+    [/sphere|cirque|\bo\b by cirque|mystere|myst[eè]re|\bk[aà]\b/i, ['first-timer']],
   ];
   // the desk's own entries keep their guest types and gain the category's (no kids for 18+ and 21+)
   const gWith = (g, cat, age, t) => {
-    let x = (g || []).concat(CAT_G[cat] || []);
-    if (/18\+|21\+/.test(age || '')) x = x.filter(k => k !== 'family' && k !== 'teens');
+    let x = normG(g).concat(CAT_G[cat] || [], ...G_RX.filter(r => r[0].test(t || '')).map(r => r[1]));
+    if (/18\+|21\+/.test(age || '')) x = x.filter(k => k !== 'family');
+    if (cat !== 'tribute' && !/\bfree\b/i.test(t || '')) x = x.filter(k => k !== 'budget');      // a show is only "free & cheap" when it is free or a tribute
     if (/\bufc\b|boxing|\bmma\b|fight night/i.test(t || '')) x = x.filter(k => k !== 'family');      // fights: not a family pick
-    if (/headliner|cirque|production/.test(cat || '')) x.push('anniversary');
     return uniq(x);
   };
   const WORK_SKIP =/\bmidget|\bavn\b|adult film|\bporn|\bxxx\b|strip club|gentlem[ae]n'?s club/i;
@@ -542,9 +573,9 @@ window.BR = window.BR || {};
     const cKeys = new Set(all.filter(o => o.k[0] === 'c').map(o => o.k.slice(2)));
     all.forEach(o => { if (o.k[0] === 's' && cKeys.has(o.k.slice(2))) o.k = 'c:' + o.k.slice(2); });
     all.forEach(o => {                // guest types: on-property for first stays, romance for proposals, never kids at 18+/21+
-      let g = o.g.slice();
-      if (o.fb) g.push('first-fb');
-      if (g.includes('romance')) g.push('engaged', 'newlyweds');
+      let g = normG(o.g);
+      if (o.fb) g.push('access');                        // on property: no cab, no long walk
+      if (o.area === 'Downtown' && !o.fb) g.push('veteran');
       if (/18\+|21\+/.test(o.age || '')) g = g.filter(k => k !== 'family' && k !== 'teens');
       // New Year's Eve parties are for grown-ups; fireworks, hockey and the cactus garden stay family-friendly
       if (/new year|countdown|\bnye\b/i.test(o.t) && !o.fb && !/fireworks|knights|ethel m|cactus|america'?s party|family|kids/i.test(o.t)) g = g.filter(k => k !== 'family' && k !== 'teens');
@@ -571,8 +602,8 @@ window.BR = window.BR || {};
       const s = [(x.tags || []).join(' '), (x.known || []).join(' '), (x.cuisine || []).join(' '), x.n, x.kind, x.cat].join(' ');
       let g = (x.g || []).slice();
       rules.forEach(([rx, add]) => { if (rx.test(s)) g = g.concat(add); });
-      if (x.fb) g.push('first-fb', 'access');
-      x.g = uniq(g);
+      if (x.fb) g.push('access');
+      x.g = uniq(normG(g));
     };
     const DIN_G = [
       [/views|rooftop|revolving|glass dome|photo|neon|Lake of Dreams|fountain/i, ['photo', 'romance']],
@@ -586,7 +617,7 @@ window.BR = window.BR || {};
       [/live.music|piano|jazz/i, ['music']],
       [/brunch|bottomless|endless Champagne/i, ['ladies', 'bachelorette', 'group']],
       [/cafe|coffee|bakery|pastry|food hall|foodhall/i, ['access', 'family']],
-      [/speakeasy|hidden|cocktails|mezcal|tiki/i, ['couple-young', 'veteran']],
+      [/speakeasy|hidden|tiki/i, ['veteran']],
       [/drag/i, ['lgbtq']],
     ];
     const ATT_G = [
@@ -705,6 +736,6 @@ window.BR = window.BR || {};
   Object.assign(BR, {
     TZ, esc, safeUrl, fold, uniq, pad, iso, addDays, dow, diffDays, days, monthEnd, WD, MO, fmtDay, fmtShort, fmtChip, fmtLong, fmtMonth,
     lvParts, today, tsDate, tsTime, rangeTxt, mins, to24, to12, splitTimes, guideTimes, isFBVenue, propOf, PROPS, AREAS,
-    CATS, CAT_LABEL, GUESTS, GUEST_LABEL, catLabel: c => CAT_LABEL[c] || 'Event', isAdult, isFamily, priceLevel, byRisk, byTime, byAZ,
+    CATS, CAT_LABEL, GUESTS, GUEST_LABEL, GUEST_DEF, normG, catLabel: c => CAT_LABEL[c] || 'Event', isAdult, isFamily, priceLevel, byRisk, byTime, byAZ,
   });
 })(window.BR);

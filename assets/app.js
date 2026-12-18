@@ -62,9 +62,9 @@
   }
   function buildFinder() {
     // the guest types the desk is asked for most show first; the rest open with "+ more" (a chosen one always shows)
-    const TOP_G = /^(First time|Date night|Anniversary|Bachelor party|Bachelorette|Family with kids|Large group|Business|VIP|Value-minded|Sports fan|Foodie|Party crowd|Older couple)/;
+    const TOP_G = /^(First time|Date night|Family|Bachelor|Party|Big group|Business|VIP|Free & cheap|Sports fan|Foodie)/;
     const extra = BR.GUESTS.filter(g => !TOP_G.test(g[1])).length;
-    $('#guest-chips').innerHTML = BR.GUESTS.map(g => BR.chip(g[0], g[1], null, false, 'guest').replace('class="chip', 'class="chip' + (TOP_G.test(g[1]) ? '' : ' gx'))).join('') +
+    $('#guest-chips').innerHTML = BR.GUESTS.map(g => BR.chip(g[0], g[1], null, false, 'guest').replace('class="chip', 'title="' + esc(BR.GUEST_DEF[g[0]] || '') + '" class="chip' + (TOP_G.test(g[1]) ? '' : ' gx'))).join('') +
       (extra ? '<button type="button" class="chip gmore" id="g-more" aria-expanded="false">+ ' + extra + ' more guest types</button>' : '');
     const gm = $('#g-more');
     if (gm) gm.addEventListener('click', e => {
@@ -89,6 +89,10 @@
     const n = (F.guests.size ? 1 : 0) + ['cat', 'prop', 'area', 'price', 'age', 'fb', 'top', 'bravo'].filter(k => F[k]).length;
     $('#f-count').textContent = n ? n + ' filter' + (n === 1 ? '' : 's') + ' on' : '';
     $('#f-reset').hidden = !n;
+    // what each chosen guest type brings up, in one line, so the desk learns them by using them
+    const gd = $('#g-def'), sel = [...F.guests];
+    if (gd) { gd.hidden = !sel.length; gd.innerHTML = sel.map(k => '<b>' + esc(BR.GUEST_LABEL[k] || k) + ':</b> ' + esc(BR.GUEST_DEF[k] || '')).join('<br>'); }
+    $('#f-gall').closest('label').hidden = sel.length < 2;
   }
   BR.refresh = function () {
     const F = BR.F;
