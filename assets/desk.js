@@ -30,7 +30,7 @@
 
   /* ---------- the results sheet's header, shared by searches, tags and Tonight ---------- */
   BR.rsHead = (eyebrow, title, sub) => '<div class="rs-head"><div><div class="eyebrow">' + eyebrow + '</div><h2>' + title + '</h2><p>' + sub + '</p></div>' +
-    '<div class="rs-acts"><button type="button" class="btn ghost" data-act="rs-copy" title="Copy this list to paste into a text or an email">' + icon('copy') + 'Copy list</button>' +
+    '<div class="rs-acts"><button type="button" class="btn ghost" data-act="rs-copy" title="Copy this list: an email keeps the bold names and working links, a text gets plain words">' + icon('copy') + 'Copy for email</button>' +
     '<button type="button" class="btn ghost" data-act="rs-print" title="Print this list for the guest">' + icon('print') + 'Print list</button>' +
     '<button type="button" class="icon-btn rs-x" data-act="rs-close" aria-label="Close the results">' + icon('x') + '</button></div></div>';
   BR.openSheet = () => { const sh = $('#results'); sh.hidden = false; sh.scrollTop = 0; document.body.classList.add('rs-open'); };
@@ -159,8 +159,13 @@
     const ta = $('.copybox'); if (ta) { ta.focus(); ta.select(); }
   }
   BR.copyOut = (txt, ok) => copy(txt, ok);      // the briefing's Copy uses it
-  async function copy(txt, ok) {
-    try { await navigator.clipboard.writeText(txt); BR.toast(ok); } catch (e) { copyBox(txt, txt.split('\n')[0]); }
+  // with html, an email keeps the bold names and live links while a text message gets the plain words
+  async function copy(txt, ok, html) {
+    try {
+      if (html && window.ClipboardItem && navigator.clipboard.write) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([txt], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]);
+      else await navigator.clipboard.writeText(txt);
+      BR.toast(ok);
+    } catch (e) { copyBox(txt, txt.split('\n')[0]); }
   }
   BR.share = function (how, ref) {
     const txt = BR.guestText(ref); if (!txt) return;
@@ -200,7 +205,15 @@
     const G = listGroups(), L = BR.lastFind; if (!G.length) { BR.toast('Nothing in this list to copy'); return; }
     const txt = ['Las Vegas picks: ' + cap(L.label), L.tonight ? '' : 'For ' + BR.rangeLabel(), ''].concat(...G.map(([h, xs]) => [h.toUpperCase()].concat(xs.slice(0, 25).map(x =>
       '• ' + x.t + (x.p && x.p.length <= 12 ? ' (' + x.p + ')' : '') + (x.w ? ' — ' + x.w : '') + (x.when ? '\n  ' + x.when : '') + (x.u ? '\n  ' + x.u : ''))).concat(xs.length > 25 ? ['  + ' + (xs.length - 25) + ' more'] : [], ['']))).concat(sig());
-    copy(txt.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n'), 'List copied: paste it into a text or an email');
+    const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'Website'; } }, P = 'margin:0 0 10px;';
+    const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;color:#101826"><p style="margin:0 0 2px;font-size:18px"><b>' +
+      esc('Las Vegas picks: ' + cap(L.label)) + '</b></p>' + (L.tonight ? '' : '<p style="margin:0 0 12px;color:#5F6878">' + esc('For ' + BR.rangeLabel()) + '</p>') +
+      G.map(([h, xs]) => '<p style="margin:16px 0 8px;padding-bottom:3px;border-bottom:2px solid #CDBA82;font-weight:bold;letter-spacing:.04em">' + esc(h.toUpperCase()) + '</p>' +
+        xs.slice(0, 25).map(x => '<p style="' + P + '"><b>' + esc(x.t) + '</b>' + (x.p && x.p.length <= 12 ? ' (' + esc(x.p) + ')' : '') + (x.w ? ' — ' + esc(x.w) : '') +
+          (x.when ? '<br>' + esc(x.when) : '') + (x.u ? '<br><a href="' + esc(x.u) + '">' + esc(host(x.u)) + '</a>' : '') + '</p>').join('') +
+        (xs.length > 25 ? '<p style="' + P + 'color:#5F6878">+ ' + (xs.length - 25) + ' more at the desk</p>' : '')).join('') +
+      '<p style="margin:16px 0 0;color:#5F6878">' + esc(sig()) + '</p></div>';
+    copy(txt.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n'), 'List copied: paste it into an email (names in bold, links that work) or a text', html);
   };
   BR.listPrint = function () {
     const G = listGroups(), L = BR.lastFind; if (!G.length) { BR.toast('Nothing in this list to print'); return; }

@@ -630,6 +630,7 @@ body.rs-open { overflow: hidden; }
   @page { margin: 12mm; }
   body { background: #fff; }
   body.printing-itin > *:not(.print-sheet) { display: none !important; }
+  body.printing-itin, body.printing-brief { overflow: visible !important; }
   body.printing-itin .print-sheet { display: block; }
   body.printing-guide > *:not(main) { display: none !important; }
   body.printing-guide main > *:not(#guide) { display: none !important; }
@@ -645,7 +646,8 @@ body.rs-open { overflow: hidden; }
   .ps h1 { font-family: var(--serif); font-weight: 500; font-size: 26pt; margin: 4px 0; }
   .ps-stay { color: #C9D2E3; font-size: 11pt; }
   .ps-notes { font-style: italic; margin: 14px 4px; }
-  .ps-day { margin-top: 18px; break-inside: avoid; }
+  .ps-day { margin-top: 18px; }      /* long lists flow on from the first page: only a heading and each item stay whole */
+  .ps-day h2 { break-after: avoid; }
   .ps-day h2 { font-family: var(--serif); font-weight: 600; font-size: 15pt; color: #041021; border-bottom: 2px solid #CDBA82; padding-bottom: 4px; margin-bottom: 6px; }
   .ps-item { display: grid; grid-template-columns: 80px 1fr; gap: 12px; padding: 6px 0; border-bottom: 1px solid #EFEAE0; break-inside: avoid; }
   .ps-item.fb { border-left: 3px solid #CDBA82; padding-left: 8px; }
