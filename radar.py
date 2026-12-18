@@ -1641,6 +1641,22 @@ def main():
                 x.pop("lp")
                 x.pop("lps", None)
                 n_addon += 1
+    # a resale price far over the box office is not the price a guest pays (Menopause The Musical "from $1,173",
+    # KA "$1,246", an Elvis tribute "$1,173" where Vegas.com sells it from $58): left out, Vegas.com's price shows instead
+    vcp = {u: (i or {}).get("p") or 0 for u, i in ((vc or {}).get("info") or {}).items()}
+    lows, n_high = {}, 0
+    for e in events:
+        if e.get("lp"):
+            lows[norm(e["t"])[:40]] = min(lows.get(norm(e["t"])[:40], e["lp"]), e["lp"])
+    for e in events:
+        if not e.get("lp") or e.get("lps") == "Vegas.com":
+            continue
+        ref, low = vcp.get(e.get("vc") or "", 0), lows.get(norm(e["t"])[:40], e["lp"])
+        if (ref and e["lp"] > 3 * ref) or e["lp"] > 4 * low or (e["lp"] > 500 and e.get("gr") in ("show", "comedy", "theater", "magic", "")):
+            e.pop("lp")
+            e.pop("lps", None)
+            n_high += 1
+    STATS["resale prices far over the box office left out"] = n_high
     STATS["dates with a price"] = sum(1 for e in events if e.get("lp"))
     STATS["prices left out as add-ons"] = n_addon
     tidy(events, news, trends, offers, vc)
