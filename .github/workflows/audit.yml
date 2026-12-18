@@ -1,7 +1,7 @@
 name: Weekly audit
 
-# GitHub checks every link, menu, source and transit fact on its own every Monday and saves AUDIT.md (no Claude usage).
-# The Claude audits that improve the site are started by hand (the user, 18 Dec 2026); they read AUDIT.md first.
+# GitHub checks every link, menu, source and transit fact on its own every Monday and saves AUDIT.md.
+# The audits that improve the site are started by hand; they read AUDIT.md first.
 on:
   schedule:
     # Mondays about 6:40 AM Las Vegas winter time (off the hour: GitHub drops busy top-of-the-hour runs)
