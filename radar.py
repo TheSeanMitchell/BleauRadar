@@ -466,6 +466,84 @@ VC_GROUP = {"adult": "adult", "comedy": "comedy", "concerts": "concert", "magic"
             "production": "show", "tribute": "show", "family": "show", "headliners": "headliner", "variety": "show"}
 
 
+VLV_KIND = [  # visitlasvegas.com categories -> (type, group); first match wins
+    (r"sport|martial|boxing|rodeo|racing|basketball|hockey|football|soccer|golf", "sports", "sports"),
+    (r"comedy", "theater", "comedy"),
+    (r"magic", "theater", "show"),
+    (r"edm|\bdjs?\b|night ?life|nightclub", "club", "nightclub"),
+    (r"day ?club|pool", "pool", "dayclub"),
+    (r"tribute|special events|production", "theater", "show"),
+    (r"concert|music", "concert", "concert"),
+    (r"theat|broadway|dance|ballet|opera|symphony|performing", "theater", "theater"),
+    (r"holiday|christmas|new year|festival|family|food|art|exhibit", "festival", "festival"),
+]
+
+
+def visit_lv(days=60):
+    """visitlasvegas.com, the LVCVA's own calendar (added in BleauRadar Audit #001, 17 Dec 2026: 526 events in the next
+    month, 234 of them shows the site had missed, among them Fontainebleau's NYE fireworks party at the Oasis Ice Rink).
+    Read in pages of 200 (one bigger request is refused). Only single-day events are kept: a repeating series carries
+    its first date, not each night's, and a wrong date is worse than a missing one."""
+    base = "https://www.visitlasvegas.com"
+    tok = fetch(base + "/plugins/core/get_simple_token/", timeout=20).strip()
+    if not re.fullmatch(r"[0-9a-f]{16,64}", tok):
+        raise ValueError("visitlasvegas.com gave no token")
+    day0 = lv_today()
+    t0 = datetime.strptime(day0, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    win = (t0.strftime("%Y-%m-%dT08:00:00.000Z"), datetime.fromtimestamp(t0.timestamp() + days * 86400, timezone.utc).strftime("%Y-%m-%dT08:00:00.000Z"))
+    out, seen, skip = [], set(), 0
+    while skip < 2000:
+        q = {"filter": {"date_range": {"start": {"$date": win[0]}, "end": {"$date": win[1]}}},
+             "options": {"limit": 200, "skip": skip, "count": True,
+                         "fields": {"title": 1, "startDate": 1, "endDate": 1, "location": 1, "absoluteUrl": 1, "url": 1,
+                                    "startTime": 1, "times": 1, "categories": 1}}}
+        url = (base + "/includes/rest_v2/plugins_events_events_by_date/find/?json="
+               + urllib.parse.quote(json.dumps(q, separators=(",", ":"))) + "&token=" + tok)
+        j = json.loads(fetch(url, timeout=40, accept="application/json"))
+        docs = (j.get("docs") or {}).get("docs") or []
+        for x in docs:
+            t, v = (x.get("title") or "").strip(), re.sub(r"\s+At\s+", " at ", (x.get("location") or "").strip())
+            if not t or not v or x.get("_id") in seen or V4L_SKIP.search(t):
+                continue
+            seen.add(x.get("_id"))
+            try:
+                s = datetime.strptime(x["startDate"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+                e_ = datetime.strptime(x["endDate"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+            except Exception:
+                continue
+            if e_ - s > 26 * 3600:                 # a series or a run: its own dates are not in this feed
+                continue
+            dd = pp.lv_dt(s + 6 * 3600)              # the feed's day starts at midnight Las Vegas time
+            date = dd.strftime("%Y-%m-%d")
+            if date < day0:
+                continue
+            m = re.search(r"(\d{1,2})(?::(\d\d))?\s*([ap])\.?m", x.get("times") or "", re.I)
+            if m:
+                hh, mi = int(m.group(1)) % 12 + (12 if m.group(3).lower() == "p" else 0), int(m.group(2) or 0)
+            elif re.match(r"\d\d:\d\d", x.get("startTime") or ""):
+                hh, mi = int(x["startTime"][:2]), int(x["startTime"][3:5])
+            else:
+                hh = mi = None
+            allday = hh is None or (hh, mi) == (0, 0)
+            cats = " · ".join(c.get("catName") or "" for c in x.get("categories") or [] if c.get("catName") not in ("Default", "Ticketed Events"))
+            e = {"t": t[:110], "v": v[:80], "d": date, "tm": "" if allday else pp._clock(hh, mi),
+                 "ts": pp.lv_ts(dd.year, dd.month, dd.day, 12 if allday else hh, 0 if allday else mi),
+                 "ty": "festival", "gr": "festival", "u": x.get("absoluteUrl") or (base + (x.get("url") or "")), "src": "Visit Las Vegas"}
+            for rx, ty, gr in VLV_KIND:
+                if re.search(rx, cats + " " + t, re.I):
+                    e["ty"], e["gr"] = ty, gr
+                    break
+            if cats:
+                e["cat"] = cats[:60]
+            out.append(e)
+        skip += 200
+        if skip >= int(j.get("docs", {}).get("count") or 0) or not docs:
+            break
+        time.sleep(1.5)
+    STATS["Visit Las Vegas"] = len(out)
+    return out
+
+
 def _faq(ld, rx):
     for q in ld:
         if re.search(rx, q.get("name") or "", re.I):
@@ -795,6 +873,11 @@ NEWS_QUERIES = [
     ("Things to do", '"Las Vegas" ("things to do" OR "this weekend")', False),
     ("Sports", '"Las Vegas" (Raiders OR "Golden Knights" OR Aces OR UFC OR boxing OR NFR OR "Las Vegas Bowl" OR "Grand Prix")', False),
     ("Travel", '"Harry Reid" airport OR LVCVA OR "Las Vegas Convention Center" OR "Las Vegas" tourism', False),
+    # local guides with no working feed of their own, read through Google News (Audit #001, 17 Dec 2026)
+    ("Visit Las Vegas", 'site:visitlasvegas.com', True),
+    ("Las Vegas Advisor", 'site:lasvegasadvisor.com', True),
+    ("Las Vegas Magazine", 'site:lasvegasmagazine.com', True),
+    ("vegaslocal.com", 'site:vegaslocal.com', True),
     ("Billboard", 'site:billboard.com "Las Vegas"', False),
     ("Variety", 'site:variety.com "Las Vegas"', False),
     ("Pollstar", 'site:pollstar.com "Las Vegas"', False),
@@ -863,6 +946,11 @@ NEWS_FEEDS = [
     ("Nevada Current", "https://nevadacurrent.com/feed/", False),
     ("Review-Journal", "https://www.reviewjournal.com/feed/", True),
     ("Eater Vegas", "https://vegas.eater.com/rss/index.xml", True),     # Atom: openings and the best-of lists
+    # BleauRadar Audit #001 (17 Dec 2026): the local papers and guides the desk reads, each checked for fresh stories
+    ("Las Vegas Weekly", "https://lasvegasweekly.com/feeds/headlines/ae/", True),        # "What to do in Las Vegas this week"
+    ("Las Vegas Weekly", "https://lasvegasweekly.com/feeds/headlines/nightlife/", True),
+    ("Las Vegas Weekly", "https://lasvegasweekly.com/feeds/headlines/news/", True),
+    ("VegasInc", "https://vegasinc.lasvegassun.com/feeds/headlines/all/", True),         # resort business, fireworks, openings
 ]
 SPANISH = set("un una en el los del para con que por inaugura celebra anuncia nuevo nueva est\u00e1 m\u00e1s a\u00f1o".split())
 
@@ -950,7 +1038,7 @@ NEWS_STOP = set(("the a an and or of to in for on at with from by is are was be 
 
 # Copy-paste and machine-written outlets that only repeat other papers' stories (seen in news.json, 13 Dec 2026)
 # index and search pages that read like headlines, and places named Las Vegas that are not the city
-NEWS_JUNK = re.compile(r"\bsearch results\b|\| news, weather, sports|topic chip|las vegas trail|santa rosa county|navarre|"
+NEWS_JUNK = re.compile(r"ticket . hotel packages|\bsearch results\b|\| news, weather, sports|topic chip|las vegas trail|santa rosa county|navarre|"
                        r"las vegas,? (?:new mexico|nm)\b|\blas vegas (?:nm|n\.m\.)", re.I)
 NEWS_SKIP_SRC = re.compile(r"wisevoter|hoodline|deeparrival|rus tourism|travelhost|newsbreak|bvm sports|a to z sports|"
                            r"knowledia|newsbytes|headtopics|biztoc", re.I)
@@ -1322,6 +1410,7 @@ def main():
     fbev = safe("Fontainebleau calendar", fb_calendar, [])
     tmev, tm_onsale = safe("Ticketmaster", ticketmaster_vegas, ([], []))
     v4l = safe("Vegas4Locals", v4l_calendar, [])
+    vlv = safe("Visit Las Vegas", visit_lv, [])
 
     def last_good(src, got, name):
         """A source that fails this run keeps its listings from the last build for the dates it could not read: the
@@ -1337,15 +1426,16 @@ def main():
         return got + keep
     fbev = last_good("Fontainebleau Las Vegas", fbev, "Fontainebleau calendar")
     v4l = last_good("Vegas4Locals", v4l, "Vegas4Locals")
+    vlv = last_good("Visit Las Vegas", vlv, "Visit Las Vegas")
     vc = safe("Vegas.com", lambda: vegascom(load_json("vegascom.json", {})), None)
     vcev = safe("Vegas.com performances", lambda: vc_events(vc), []) if vc else []
-    log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d, Vegas4Locals %d, Vegas.com %d"
-        % (len(vg), len(cur), len(fests), len(fbev), len(tmev), len(v4l), len(vcev)))
+    log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d, Vegas4Locals %d, Vegas.com %d, Visit Las Vegas %d"
+        % (len(vg), len(cur), len(fests), len(fbev), len(tmev), len(v4l), len(vcev), len(vlv)))
 
     pp_list = [e for e in vg + cur + fests if e.get("region", "vegas") == "vegas"]
     safe("ticket marks", lambda: pp.lv_ticket_marks(pp_list), None)
     work_skip = re.compile(r"\bmidget|\bavn\b|adult film|\bporn|\bxxx\b|strip club|gentlem[ae]n'?s club", re.I)
-    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev if not work_skip.search(e.get("t") or "")])
+    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev + vlv if not work_skip.search(e.get("t") or "")])
     events = [e for e in events if max(e["ts"], e.get("end", 0)) >= NOW - 43200
               and e["ts"] <= NOW + HORIZON_DAYS * 86400]
 
