@@ -626,6 +626,15 @@ def v4l_calendar():
                     break
             if re.search(r"\bfree\b", cats + " " + (ev.get("cost") or ""), re.I):
                 e["free"] = 1
+            cd = ev.get("cost_details") if isinstance(ev.get("cost_details"), dict) else {}
+            vals = []
+            for x in cd.get("values") or []:
+                try:
+                    vals.append(float(str(x).replace(",", "")))
+                except ValueError:
+                    pass
+            if any(x >= 5 for x in vals) and not ADDON_RX.search(t):     # the listing's own ticket price ("$31.49 – $47.49")
+                e["lp"], e["lps"] = int(round(min(x for x in vals if x >= 5))), "Vegas4Locals"
             if cats:
                 e["cat"] = cats[:60]
             desc = clean_desc(ev.get("excerpt") or ev.get("description") or "")
