@@ -1,16 +1,15 @@
-name: Weekly audit
+name: Audit (run by hand)
 
+# The audits are done by hand (the user's choice, 18 Dec 2026): this never runs on its own, only from the
+# Actions tab's "Run workflow" button. The same check runs on a computer with: python tools/audit.py
 on:
-  schedule:
-    # Mondays about 6:40 AM Las Vegas winter time (off the hour: GitHub drops busy top-of-the-hour runs)
-    - cron: '41 14 * * 1'
-  workflow_dispatch:        # "Run workflow" button on the Actions tab
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: weekly-audit
+  group: audit
   cancel-in-progress: false
 
 jobs:
@@ -38,6 +37,6 @@ jobs:
             echo "Nothing changed."
             exit 0
           fi
-          git commit -m "Weekly audit $(date -u '+%Y-%m-%d')"
+          git commit -m "Audit $(date -u '+%Y-%m-%d')"
           git pull --rebase --autostash -X theirs
           git push
