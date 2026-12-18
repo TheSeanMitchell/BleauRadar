@@ -386,6 +386,7 @@
     $('#results-body').innerHTML = BR.rsHead(guest ? 'Good for' : 'Everything for', '“' + esc(label) + '”', (res.fixed ? 'Nothing for “' + esc(q) + '”, so this is “' + esc(res.fixed) + '” · ' : '') +
       nShown + ' matches · ' + (dq ? 'shows on ' + esc(BR.fmtDay(dq.d)) + ' only' : 'shows sorted with the guest’s dates first (' + esc(BR.rangeLabel()) + ')') + ' · tap any card for details, tickets and menus') +
       (jump ? '<div class="chips rs-jump">' + jump + '</div>' : '') +
+      (BR.deskNote ? BR.deskNote(q + ' ' + label) : '') +
       (nShown ? '' : BR.empty('Nothing found for “' + esc(label) + '”. Try one word a guest would use: steak, brunch, burlesque, kids, rooftop, museum, pool, golf…')) +
       // the group holding the best match comes first: restaurants for "steak", shows for "burlesque", things to do for "museum"
       [['S', sec('now', dq ? 'Shows &amp; events ' + dq.word + ' · ' + esc(BR.fmtDay(dq.d)) : 'Shows &amp; events in their dates · ' + esc(BR.rangeLabel()), now.length) + sec('later', 'Shows &amp; events on later dates', later.length + guideOnly.length)],

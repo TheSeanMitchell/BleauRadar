@@ -234,6 +234,17 @@
   };
 
   /* ---------- getting around: one tap for directions with live traffic, and the transit and airport pages ---------- */
+  // dated desk notes above the results of a matching ask: each names its source and disappears after its date
+  BR.NOTES = [
+    { rx: /new year|\bnye\b|firework|countdown/i, until: '2027-01-01', src: 'Las Vegas Sun, Dec 17, 2026',
+      html: '<b>Midnight on the Strip:</b> eight minutes of fireworks by Fireworks by Grucci (theme “Lucky Sevens”), launched from the roofs of nine resorts: ' +
+        '<b>Fontainebleau</b>, MGM Grand, Aria, Planet Hollywood, Caesars Palace, Treasure Island, The Venetian, Resorts World and The STRAT. ' +
+        'About 350,000 people fill the Strip for it, so expect heavy crowds and traffic. <b>Downtown:</b> Fremont Street’s 21+ Countdown Under the Canopy starts at 7 pm ' +
+        '(tickets at fremontstreetexperience.com).' }];
+  BR.deskNote = q => {
+    const t = BR.today(), n = BR.NOTES.find(x => t <= x.until && x.rx.test(q || ''));
+    return n ? '<div class="rs-note">' + n.html + ' <span class="fine">Source: ' + esc(n.src) + '</span></div>' : '';
+  };
   /* ---------- Getting around: every way from Fontainebleau to the places guests ask about ----------
      Facts checked 17 Dec 2026 on the operators' own sites: fontainebleaulasvegas.com (the Loop at Fontainebleau, rideshare),
      lvmonorail.com (stations, hours, fares) and boringcompany.com (Loop stations). The bot re-reads them every run into

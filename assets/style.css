@@ -821,3 +821,7 @@ body.rs-open .to-top { display: none; }
 .gd-btn:hover { background: var(--gold-light); }
 .gd-copy { align-self: flex-start; margin-top: auto; font-size: 12px; font-weight: 800; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--navy); background: var(--navy); color: var(--gold-light); cursor: pointer; }
 @media print { .gd-copy, .gd-btns { display: none !important; } }
+
+/* a dated desk note above matching results (New Year's Eve fireworks) */
+.rs-note { margin: 10px 0 14px; padding: 10px 14px; border-left: 4px solid var(--gold); background: var(--gold-soft); border-radius: 0 10px 10px 0; font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+.rs-note .fine { color: var(--muted); font-size: 11.5px; }
