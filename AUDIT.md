@@ -1,29 +1,24 @@
 # BleauRadar weekly audit · 2026-12-18
 
-8883 events at 288 venues · 178 dining places · 82 activities · 219 links checked, 213 answered.
+8705 events at 376 venues · 177 dining places · 82 activities · 263 links checked, 259 answered.
 
-## Broken links (fix these): 1
+## Broken links (fix these): 2
+- Bleau Isle · dining (site): https://www.fontainebleaulasvegas.com/nightlife/all-nightlife/bleau-isle/ (525)
 - Shadow Creek Golf Course · activity (site): https://www.shadowcreek.com (<urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal )
 
-## Sites that turn robots away (open each once by hand): 5
+## Sites that turn robots away (open each once by hand): 2
 - Pizza Rock · dining (site): https://pizzarocklasvegas.com/ (Remote end closed connection without response)
 - Swingers Crazy Golf · activity (site): https://swingers.club/us/locations/las-vegas (403)
-- The Forum Shops at Caesars · activity (site): https://www.simon.com/mall/the-forum-shops-at-caesars-palace (307)
-- Las Vegas North Premium Outlets · activity (site): https://www.premiumoutlets.com/outlet/las-vegas-north (307)
-- Las Vegas South Premium Outlets · activity (site): https://www.premiumoutlets.com/outlet/las-vegas-south (307)
 
-## Restaurants with no menu button: 88
-- 328Thai Sarm Song Pad · W. Sahara Ave
+## Restaurants with no menu button: 73
 - 8 East · Circa (Downtown)
 - Ace King BBQ · W. Flamingo Rd
 - Bacchanal Buffet · Caesars Palace
 - Bardot Brasserie · ARIA
 - Bavette's Steakhouse & Bar · Park MGM
-- Bazaar Meat by José Andrés · SAHARA Las Vegas
 - Best Friend · Park MGM
 - Black Tap Craft Burgers & Shakes · The Venetian
 - Border Grill · Mandalay Bay
-- Bouchon · The Venetian
 - COTE Korean Steakhouse · The Venetian · Restaurant Row
 - CUT by Wolfgang Puck · The Palazzo
 - Café Americano · Caesars Palace
@@ -32,17 +27,12 @@
 - Calabash African Kitchen · Las Vegas (off Strip)
 - Carbone Riviera · Bellagio
 - Carbone · ARIA
-- Carversteak · Resorts World
 - Casa Playa · Encore
 - Catch · ARIA
 - Chamon · Seoul Plaza · Spring Mountain Rd
 - Crossroads Kitchen · Resorts World
-- Delmonico Steakhouse · The Venetian
 - Eataly · Park MGM
-- Eggslut · The Cosmopolitan
 - Esther's Kitchen · Arts District
-- Estiatorio Milos · The Venetian
-- Evel Pie · Fremont East
 - Famous Foods Street Eats · Resorts World
 - Feng Dan · Fontainebleau
 - GIADA · Vanderpump Hotel (formerly The Cromwell)
@@ -52,7 +42,6 @@
 - Gordon Ramsay Steak · Paris Las Vegas
 - Grotto · Golden Nugget (Downtown)
 - Hakkasan Restaurant · MGM Grand
-- Hank's Fine Steaks & Martinis · Green Valley Ranch
 - Hash House A Go Go · The LINQ
 - Holsteins Shakes & Buns · The Cosmopolitan
 - Hugo's Cellar · Four Queens (Downtown)
@@ -63,12 +52,9 @@
 - Jean Georges Steakhouse · ARIA
 - Joël Robuchon · MGM Grand
 - L'Atelier de Joël Robuchon · MGM Grand
-- LAVO Italian Restaurant · The Venetian
 - La Comida · Fremont East
 - Lago by Julian Serrano · Bellagio
-- Le Thai · Fremont East
 - Makers & Finders · Arts District
-- Mon Ami Gabi · Paris Las Vegas
 - Morimoto · MGM Grand
 - Mott 32 · The Palazzo
 - Nobu · Caesars Palace
@@ -85,15 +71,12 @@
 - Secret Pizza · The Cosmopolitan
 - Shang Artisan Noodle · Spring Valley
 - Spago · Bellagio
-- Sparrow + Wolf · Chinatown
 - StripSteak · Mandalay Bay
-- TAO Asian Bistro · The Venetian
 - Terrace Pointe Café · Wynn Las Vegas
 - The Buffet at Wynn · Wynn Las Vegas
 - The Egg & I · Off-Strip
 - The Henry · The Cosmopolitan
 - The Mayfair Supper Club · Bellagio
-- Top of the World · The STRAT
 - Triple George Grill · Downtown · 3rd St
 - Vic & Anthony's Steakhouse · Golden Nugget (Downtown)
 - Wally's Wine & Spirits · Resorts World
@@ -102,36 +85,23 @@
 - Yardbird Table & Bar · The Venetian
 - é by José Andrés · The Cosmopolitan
 
-## Places with no website: 100
-- 328Thai Sarm Song Pad · dining
-- 8 East · dining
+## Places with no website: 70
 - Ace King BBQ · dining
 - BODIES… The Exhibition · activity
 - Bacchanal Buffet · dining
 - Bardot Brasserie · dining
-- Bavette's Steakhouse & Bar · dining
-- Bazaar Meat by José Andrés · dining
 - Bellagio Conservatory & Botanical Garden · activity
 - Best Friend · dining
 - Black Tap Craft Burgers & Shakes · dining
-- Bouchon · dining
 - COTE Korean Steakhouse · dining
-- CUT by Wolfgang Puck · dining
 - Café Americano · dining
 - Café Bellagio · dining
 - Café Belle Madeleine · dining
-- Calabash African Kitchen · dining
-- Carbone Riviera · dining
 - Carbone · dining
-- Carversteak · dining
-- Casa Playa · dining
-- Catch · dining
 - Chamon · dining
 - Circa Stadium Swim · activity
 - Crossroads Kitchen · dining
-- Delmonico Steakhouse · dining
 - Downtown Cocktail Room · dining
-- Eggslut · dining
 - Eiffel Tower Viewing Deck · activity
 - Esther's Kitchen · dining
 - Famous Foods Street Eats · dining
@@ -140,28 +110,19 @@
 - Fountains of Bellagio · activity
 - GIADA · dining
 - Gallagher's Steakhouse · dining
-- Ghost Donkey · dining
 - Gordon Ramsay Burger · dining
 - Gordon Ramsay Hell's Kitchen · dining
-- Gordon Ramsay Steak · dining
 - Grotto · dining
 - Hakkasan Restaurant · dining
-- Hank's Fine Steaks & Martinis · dining
-- Holsteins Shakes & Buns · dining
 - Hugo's Cellar · dining
 - In-N-Out Burger · dining
 - Jack Binion's Steak · dining
 - Javier's · dining
-- Jean Georges Steakhouse · dining
 - Joël Robuchon · dining
 - L'Atelier de Joël Robuchon · dining
-- LAVO Italian Restaurant · dining
 - La Comida · dining
 - Lago by Julian Serrano · dining
-- Le Thai · dining
-- Mon Ami Gabi · dining
 - Morimoto · dining
-- Mott 32 · dining
 - Nobu · dining
 - Peter Luger Steak House · dining
 - Petrossian Bar · dining
@@ -172,28 +133,21 @@
 - Red Rock Lanes · activity
 - Restaurant Guy Savoy · dining
 - Rex Center (laser tag, go-karts) · activity
-- Sadelle's · dining
 - Saginaw's Delicatessen · dining
 - Sanga · dining
 - Scotch 80 Prime · dining
 - Secret Pizza · dining
 - Shang Artisan Noodle · dining
 - Shark Reef Aquarium · activity
-- Spago · dining
-- Sparrow + Wolf · dining
 - StripSteak · dining
-- TAO Asian Bistro · dining
-- Terrace Pointe Café · dining
 - The Arts District (18b) · activity
 - The Big Apple Coaster · activity
 - The Chandelier · dining
 - The Egg & I · dining
 - The Henry · dining
-- The Laundry Room · dining
 - The Mayfair Supper Club · dining
 - The Underground (Mob Museum speakeasy) · dining
 - Titanic: The Artifact Exhibition · activity
-- Top of the World · dining
 - Vesper Bar · dining
 - Vic & Anthony's Steakhouse · dining
 - Wally's Wine & Spirits · dining
@@ -201,17 +155,18 @@
 - Wicked Spoon · dining
 - Win Kee HK BBQ & Noodle · dining
 - Wynn Golf Club · activity
-- Yardbird Table & Bar · dining
 - é by José Andrés · dining
 
 ## Places with a thin description: 0
 - none
 
-## Sources that brought nothing on the last run: 0
-- none
+## Sources that brought nothing on the last run: 1
+- Eventbrite
 
-## Bot errors on the last run: 0
-- none
+## Bot errors on the last run: 3
+- LIV Las Vegas: HTTP Error 403: Forbidden
+- Club calendars: HTTP Error 403: Forbidden
+- Eventbrite: HTTP Error 405: Not Allowed
 
 ## Transit facts older than two weeks: 0
 - none
