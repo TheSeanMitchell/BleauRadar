@@ -1193,6 +1193,90 @@ def mark_new(events, seen):
     return seen
 
 
+def transit():
+    """Getting around: the Vegas Loop keeps opening stations and fares and hours change, so every run re-reads the
+    Boring Company's station list, Fontainebleau's own Loop answers and the monorail's hours and fares into
+    transit.json. A part that cannot be read keeps its last good value, and the page has built-in defaults too."""
+    old = load_json("transit.json", {})
+    loop, mono = dict(old.get("loop") or {}), dict(old.get("mono") or {})
+
+    def lines(url):
+        raw = fetch(url, timeout=25, accept="text/html")
+        raw = re.sub(r"(?is)<(script|style|noscript|svg)[^>]*>.*?</\1>", " ", raw)
+        txt = htmllib.unescape(re.sub(r"(?s)<[^>]+>", "\n", raw))
+        return [x for x in (re.sub(r"\s+", " ", y).strip() for y in txt.split("\n")) if x]
+
+    def after(L, label, n, ok=lambda seq: True):
+        """The n lines after the first line that starts with label and whose follow-on passes ok (menus repeat labels)."""
+        for k, x in enumerate(L):
+            if x.startswith(label) and ok(L[k + 1:k + 1 + n]):
+                return L[k + 1:k + 1 + n]
+        return []
+
+    price = re.compile(r"\$\d+(?:\.\d\d)?$")
+    try:
+        L = lines("https://www.boringcompany.com/vegas-loop")
+        a = L.index("Active", L.index("View Stations"))
+        s = L.index("Opening Soon", a)
+        active, soon = L[a + 1:s], []
+        for x in L[s + 1:s + 30]:
+            if x.endswith(" Station") or x in ("Station Feed", "View Stations"):
+                break
+            soon.append(x)
+            if re.match(r"And \d+ more", x):
+                break
+        if 5 <= len(active) <= 60 and all(len(x) <= 40 for x in active + soon):
+            loop.update(active=active, soon=soon, stations_checked=lv_today())
+        else:
+            ERRORS.append("transit: the Loop station list looked wrong (%d active)" % len(active))
+    except Exception as e:
+        ERRORS.append("transit: Loop stations: %s" % e)
+    try:
+        L = lines("https://www.fontainebleaulasvegas.com/information/parking-travel/")
+        fares = {}
+        for key, lab in (("single", "Single Ride:"), ("round", "Round Trip:"), ("day", "Day Pass:")):
+            m = next((re.search(r"\$\d+(?:\.\d\d)?", x) for x in L if x.startswith(lab)), None)
+            if m:
+                fares[key] = m.group(0)
+        direct = []
+        for x in after(L, "Guests can travel directly", 12):
+            if x.endswith("?") or len(x) > 60:
+                break
+            direct.append(x)
+        if len(fares) == 3:
+            loop["fares"] = fares
+        if 2 <= len(direct) <= 12:
+            loop["direct"] = direct
+        if len(fares) == 3 or direct:
+            loop["fb_checked"] = lv_today()
+        else:
+            ERRORS.append("transit: Fontainebleau's Loop answers were not found")
+    except Exception as e:
+        ERRORS.append("transit: Fontainebleau's Loop answers: %s" % e)
+    try:
+        L = lines("https://www.lvmonorail.com/")
+        h = after(L, "Monorail Station Hours", 6, lambda q: bool(q) and q[0].endswith(":"))
+        hours = [[h[k].rstrip(":"), h[k + 1]] for k in range(0, len(h) - 1, 2) if h[k].endswith(":")]
+        L = lines("https://www.lvmonorail.com/tickets/")
+        has2 = lambda q: sum(1 for x in q if price.match(x)) >= 2
+        one = [x for x in after(L, "One-Ride", 6, has2) if price.match(x)]
+        day = [x for x in after(L, "1-Day Pass", 6, has2) if price.match(x)]
+        if len(hours) >= 2:
+            mono["hours"] = hours
+        if len(one) >= 2 and len(day) >= 2:
+            mono["fares"] = {"one": one[0], "one_e": one[1], "day": day[0], "day_e": day[1]}
+        if len(hours) >= 2 or len(one) >= 2:
+            mono["checked"] = lv_today()
+        else:
+            ERRORS.append("transit: the monorail's hours and fares were not found")
+    except Exception as e:
+        ERRORS.append("transit: monorail: %s" % e)
+    write_json("transit.json", {"loop": loop, "mono": mono})
+    log("[Transit] Loop: %d open, %d coming, one ride %s · monorail: %d hour rows, one ride %s"
+        % (len(loop.get("active") or []), len(loop.get("soon") or []), (loop.get("fares") or {}).get("single", "?"),
+           len(mono.get("hours") or []), (mono.get("fares") or {}).get("one", "?")))
+
+
 def main():
     t0 = time.time()
     log("[BleauRadar bot] " + datetime.now(timezone.utc).isoformat())
@@ -1337,6 +1421,11 @@ def main():
                                for u, v in sorted(vc["info"].items())))
             f.write("\n}}\n")
         os.replace(path + ".tmp", path)
+
+    try:
+        transit()
+    except Exception as e:
+        ERRORS.append("transit: %s" % e)
 
     def within(days):
         return sum(1 for e in events if e["ts"] <= NOW + days * 86400)

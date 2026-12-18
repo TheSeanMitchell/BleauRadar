@@ -720,12 +720,12 @@ window.BR = window.BR || {};
     return r.json();
   }
   BR.load = async function () {
-    const names = ['config', 'events', 'news', 'guide', 'curated', 'attractions', 'dining', 'health', 'vegascom', 'youtube'];
+    const names = ['config', 'events', 'news', 'guide', 'curated', 'attractions', 'dining', 'health', 'vegascom', 'youtube', 'transit'];
     const res = await Promise.allSettled(names.map(n => getJSON(n + '.json')));
     const D = {}; BR.loadErrors = [];
     res.forEach((r, i) => {
       D[names[i]] = r.status === 'fulfilled' ? r.value : null;
-      if (r.status !== 'fulfilled') { BR.loadErrors.push(names[i]); console.warn('BleauRadar: could not load', names[i], r.reason); }
+      if (r.status !== 'fulfilled' && names[i] !== 'transit') { BR.loadErrors.push(names[i]); console.warn('BleauRadar: could not load', names[i], r.reason); }
     });
     // a place the desk file marks closed stays in the file with its reason but never reaches the page
     ['dining', 'attractions'].forEach(n => { if (D[n] && Array.isArray(D[n].items)) D[n].items = D[n].items.filter(x => !x.closed); });

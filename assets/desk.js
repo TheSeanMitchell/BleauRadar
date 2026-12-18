@@ -234,28 +234,137 @@
   };
 
   /* ---------- getting around: one tap for directions with live traffic, and the transit and airport pages ---------- */
-  BR.DEST = [['Airport · Harry Reid (LAS)', 'Harry Reid International Airport'], ['Convention Center · West Hall', 'Las Vegas Convention Center West Hall', 1],
-    ['Sphere', 'Sphere, 255 Sands Ave'], ['T-Mobile Arena', 'T-Mobile Arena'], ['Allegiant Stadium', 'Allegiant Stadium'], ['Fremont Street Experience', 'Fremont Street Experience'],
-    ['Arts District (18b)', 'Las Vegas Arts District'], ['“Welcome to Las Vegas” sign', 'Welcome to Fabulous Las Vegas Sign'], ['Bellagio Fountains', 'Fountains of Bellagio'],
-    ['High Roller', 'High Roller Observation Wheel'], ['Fashion Show mall', 'Fashion Show Las Vegas'], ['North Premium Outlets', 'Las Vegas North Premium Outlets'],
-    ['South Premium Outlets', 'Las Vegas South Premium Outlets'], ['Red Rock Canyon', 'Red Rock Canyon Visitor Center'], ['Hoover Dam', 'Hoover Dam'], ['Seven Magic Mountains', 'Seven Magic Mountains']];
-  BR.LINKS = [['RTC · the Deuce and bus passes', 'https://www.rtcsnv.com/'], ['Las Vegas Monorail', 'https://www.lvmonorail.com/'],
+  /* ---------- Getting around: every way from Fontainebleau to the places guests ask about ----------
+     Facts checked 17 Dec 2026 on the operators' own sites: fontainebleaulasvegas.com (the Loop at Fontainebleau, rideshare),
+     lvmonorail.com (stations, hours, fares) and boringcompany.com (Loop stations). The bot re-reads them every run into
+     data/transit.json, so a new Loop station or a fare change shows up here by itself; these are the fallbacks. */
+  const FB_LL = [36.13742, -115.15923];
+  const MONO = ['SAHARA', 'Westgate', 'Boingo Station at LVCC', 'Harrah’s & The LINQ', 'Flamingo & Caesars Palace', 'Horseshoe/Paris', 'MGM Grand'];
+  const T0 = {
+    loop: { fares: { single: '$4.25', round: '$7', day: '$12.50' },
+      direct: ['Las Vegas Convention Center (all terminals)', 'Wynn', 'Encore', 'Resorts World Las Vegas'],
+      active: ['LVCC South', 'LVCC West', 'LVCC Central', 'LVCC Central Plaza', 'LVCC Riviera', 'Resorts World', 'Encore', 'Westgate', 'Fontainebleau', 'Sahara', 'Airport T1', 'Airport T3', 'Turnberry Towers'],
+      soon: ['Virgin', 'Hughes Center', '4744 Paradise (by UNLV)', 'Renaissance Hotel', 'Hyatt Place', 'Stirling Club', 'The Collective', 'And 7 more!'],
+      stations_checked: '2026-12-17', fb_checked: '2026-12-17' },
+    mono: { hours: [['Monday', '7 am – 12 midnight'], ['Tuesday – Thursday', '7 am – 2 am'], ['Friday – Sunday', '7 am – 3 am']],
+      fares: { one: '$6.25', one_e: '$5.75', day: '$15.50', day_e: '$13.95' }, checked: '2026-12-17' } };
+  BR.transit = () => {
+    const d = (BR.D && BR.D.transit) || {};
+    return { loop: Object.assign({}, T0.loop, d.loop || {}), mono: Object.assign({}, T0.mono, d.mono || {}) };
+  };
+  // [name, Google Maps place, drop-off lat, lng, how]   w: walkable · l: the Loop station to ride to · m: the monorail stop to get off at
+  // b: bus (s = the Deuce down the Strip from Circus Circus, n = the Deuce north toward Downtown, 1 = Google's route) · tip: one desk note
+  BR.DEST = [
+    ['Airport · Harry Reid (LAS)', 'Harry Reid International Airport', 36.08612, -115.1611, { l: 'the Airport (Terminal 1 or 3), at limited times', lf: 1, b: 1 }],
+    ['Convention Center · LVCC', 'Las Vegas Convention Center West Hall', 36.13383, -115.15727, { w: 1, l: 'any Convention Center hall', tip: 'Between Convention Center halls the Loop is typically free with a convention badge.' }],
+    ['Resorts World', 'Resorts World Las Vegas', 36.13369, -115.16616, { w: 1, l: 'Resorts World' }],
+    ['Wynn & Encore', 'Wynn Las Vegas', 36.12662, -115.1654, { w: 1, l: 'the Encore station (Wynn and Encore)' }],
+    ['The STRAT', 'The STRAT Hotel, Casino & Tower', 36.1477, -115.1561, { w: 1, b: 'n' }],
+    ['Fashion Show mall', 'Fashion Show Las Vegas', 36.12719, -115.17209, { w: 1, b: 's' }],
+    ['Sphere', 'Sphere, 255 Sands Ave', 36.12121, -115.16207, { w: 1, m: 'Harrah’s & The LINQ', b: 's' }],
+    ['The Venetian & Palazzo', 'The Venetian Las Vegas', 36.12171, -115.16934, { w: 1, m: 'Harrah’s & The LINQ', b: 's' }],
+    ['High Roller & The LINQ', 'High Roller Observation Wheel', 36.11836, -115.1706, { m: 'Harrah’s & The LINQ', b: 's' }],
+    ['Caesars Palace & Forum Shops', 'Caesars Palace', 36.11663, -115.17676, { m: 'Flamingo & Caesars Palace', b: 's' }],
+    ['Bellagio Fountains', 'Fountains of Bellagio', 36.11279, -115.17413, { m: 'Horseshoe/Paris', b: 's', tip: 'Paris sits across the Strip from the fountains.' }],
+    ['MGM Grand', 'MGM Grand Las Vegas', 36.10279, -115.1694, { m: 'MGM Grand', b: 's' }],
+    ['T-Mobile Arena', 'T-Mobile Arena', 36.10268, -115.17822, { m: 'MGM Grand', b: 's', tip: 'Big-event nights jam the Strip: leave early, or walk the last stretch.' }],
+    ['Allegiant Stadium', 'Allegiant Stadium', 36.09074, -115.18333, { m: 'MGM Grand', b: 1, tip: 'Clear-bag policy. From the MGM Grand station it is a long walk west.' }],
+    ['“Welcome to Las Vegas” sign', 'Welcome to Fabulous Las Vegas Sign', 36.08206, -115.17277, { b: 1 }],
+    ['Fremont Street Experience', 'Fremont Street Experience', 36.17048, -115.14353, { b: 'n' }],
+    ['Arts District (18b)', 'Las Vegas Arts District', 36.1579, -115.15226, { b: 1 }],
+    ['North Premium Outlets', 'Las Vegas North Premium Outlets', 36.16369, -115.15832, { b: 1 }],
+    ['South Premium Outlets', 'Las Vegas South Premium Outlets', 36.05383, -115.16948, { b: 1 }],
+    ['Red Rock Canyon', 'Red Rock Canyon Visitor Center', 36.13557, -115.42792, { tip: 'A drive or a tour: no bus, Loop or monorail goes there.' }],
+    ['Hoover Dam', 'Hoover Dam', 36.01572, -114.73749, { tip: 'A drive or a tour: no bus, Loop or monorail goes there.' }],
+    ['Seven Magic Mountains', 'Seven Magic Mountains', 35.83831, -115.27095, { tip: 'A drive or a tour: no bus, Loop or monorail goes there.' }]];
+  BR.LINKS = [['Vegas Loop · tickets and today’s hours', 'https://vegasloop.com/'], ['Las Vegas Monorail · tickets and map', 'https://www.lvmonorail.com/'],
+    ['RTC · the Deuce and bus passes', 'https://www.rtcsnv.com/'], ['Fontainebleau · parking, rideshare and the Loop', 'https://www.fontainebleaulasvegas.com/information/parking-travel/'],
     ['Harry Reid Airport · flights and terminals', 'https://www.harryreidairport.com/'], ['Traffic and road closures · Nevada 511', 'https://www.nvroads.com/'],
     ['Las Vegas forecast · National Weather Service', 'https://forecast.weather.gov/MapClick.php?lat=36.1375&lon=-115.1547']];
+  const toMi = (a, b) => {
+    const r = x => x * Math.PI / 180, dLa = r(b[0] - a[0]), dLo = r(b[1] - a[1]);
+    return 3958.8 * 2 * Math.asin(Math.sqrt(Math.sin(dLa / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLo / 2) ** 2));
+  };
+  const route = (to, mode, from) => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(from || BR.ORIGIN) +
+    '&destination=' + encodeURIComponent(to + ', Las Vegas, NV') + (mode ? '&travelmode=' + mode : '');
+  const uber = d => 'https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[latitude]=' + d[2] + '&dropoff[longitude]=' + d[3] +
+    '&dropoff[nickname]=' + encodeURIComponent(d[0].replace(/[“”]/g, ''));
+  const stationAt = s => s.replace(/’/g, "'") + ' Monorail Station';
+  // every way to one place: the card shows the short line (s), the guest's copy the full one (t), both with the same links
+  BR.howTo = d => {
+    const o = d[4] || {}, T = BR.transit(), mi = toMi(FB_LL, [d[2], d[3]]), opts = [];
+    if (o.w) opts.push({ k: 'Walk', s: mi > 1 ? 'a long walk' : '', t: 'about ' + mi.toFixed(1) + ' miles' + (mi > 1 ? ', a long walk' : ''), links: [['Walking map', route(d[1], 'walking')]] });
+    opts.push({ k: 'Car, taxi or Uber', s: '', t: 'rideshare pickup is on Level V1 at Fontainebleau (South Lobby escalators or elevators)', links: [['Drive time', route(d[1])], ['Uber', uber(d)]] });
+    // Fontainebleau lists the standard fare; the Airport ride is booked on vegasloop.com, so its card quotes no price
+    const fare = o.lf ? 'times and fare on vegasloop.com' : 'one ride ' + T.loop.fares.single;
+    if (o.l) opts.push({ k: 'Vegas Loop', s: 'Level V1 to ' + o.l + ' · ' + (o.lf ? 'fare on vegasloop.com' : T.loop.fares.single),
+      t: 'from Fontainebleau’s Loop station (Level V1, far lane of Rideshare Pickup) to ' + o.l + '; ' + fare, links: [['Tickets', 'https://vegasloop.com/']] });
+    if (o.m) {
+      const n = MONO.indexOf(o.m), there = o.m === d[0];
+      const ride = n + ' stop' + (n === 1 ? '' : 's') + ' south to ' + o.m + (there ? '' : ', then walk');
+      opts.push({ k: 'Monorail', s: 'SAHARA station, ' + ride, t: 'walk north to the SAHARA monorail station and ride ' + ride + '; one ride ' + T.mono.fares.one,
+        links: [['Walk to the station', route(stationAt('SAHARA Las Vegas'), 'walking')]].concat(there ? [] : [['From the station', route(d[1], 'walking', stationAt(o.m) + ', Las Vegas, NV')]]) });
+    }
+    if (o.b) opts.push({ k: 'Bus', s: o.b === 's' ? 'the Deuce from the Circus Circus stop' : o.b === 'n' ? 'the Deuce heading north' : '',
+      t: o.b === 's' ? 'the Deuce down the Strip, from the stop at Circus Circus across Las Vegas Blvd' : o.b === 'n' ? 'the Deuce heading north toward Downtown' : 'the map shows the route and the next bus',
+      links: [['Bus times', route(d[1], 'transit')]] });
+    return { mi, opts, tip: o.tip || '' };
+  };
+  const routeText = d => {
+    const h = BR.howTo(d), name = d[0].replace(/[“”]/g, '"');
+    const head = 'Getting to ' + name + ' from Fontainebleau Las Vegas' + (h.mi >= 0.25 ? ' (about ' + h.mi.toFixed(1) + ' miles)' : '');
+    const txt = [head].concat(h.opts.map(x => '• ' + x.k + ': ' + x.t + '. ' + x.links.map(l => l[0] + ': ' + l[1]).join(' · ')), h.tip ? [h.tip] : []).join('\n');
+    const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#101826"><p style="margin:0 0 6px"><b>' + esc(head) + '</b></p>' +
+      '<ul style="margin:0;padding-left:18px">' + h.opts.map(x => '<li><b>' + esc(x.k) + ':</b> ' + esc(x.t) + '. ' +
+      x.links.map(l => '<a href="' + esc(l[1]) + '" style="color:#254580">' + esc(l[0]) + '</a>').join(' · ') + '</li>').join('') + '</ul>' +
+      (h.tip ? '<p style="margin:6px 0 0">' + esc(h.tip) + '</p>' : '') + '</div>';
+    return { txt, html };
+  };
+  BR.routeText = routeText;
   BR.renderGetting = function () {
     const el = $('#getting-body'); if (!el) return;
-    const go = x => '<a class="dest" href="' + esc(BR.dirHref(x[1], '', x[2])) + '" target="_blank" rel="noopener noreferrer">' + icon('pin') + '<span>' + esc(x[0]) +
-      '</span><small>' + (x[2] ? 'walk' : 'drive') + '</small></a>';
-    el.innerHTML = '<div class="gt-grid"><div class="gt-card"><h3>Directions from Fontainebleau</h3><p class="fine">Opens Google Maps with today’s traffic and travel time.</p><div class="dests">' +
-      BR.DEST.map(go).join('') + '</div></div><div class="gt-card"><h3>Transit, airport &amp; roads</h3><ul class="gt-links">' +
-      BR.LINKS.map(l => '<li><a href="' + esc(l[1]) + '" target="_blank" rel="noopener noreferrer">' + esc(l[0]) + '</a></li>').join('') + '</ul>' +
-      '<h3>Good to know at the desk</h3><ul class="gt-tips">' +
+    const T = BR.transit(), L = T.loop, M = T.mono;
+    const ln = (u, t, cls) => '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(t) + '</a>';
+    const list = a => a.join(', ').replace(/, ([^,]*)$/, ' and $1');
+    const checked = [L.stations_checked, L.fb_checked, M.checked].filter(Boolean).sort()[0];
+    const how = '<div class="gt-how">' +
+      '<div class="gt-mode"><h4>Car, taxi or rideshare</h4><p>Rideshare pickup is on <b>Level V1</b>: South Lobby escalators or elevators.</p>' +
+        '<p class="fine">Every place below has a drive-time map and an Uber button that opens Uber with the drop-off filled in.</p></div>' +
+      '<div class="gt-mode"><h4>Vegas Loop · Teslas in tunnels</h4><p>Fontainebleau’s station is on <b>Level V1</b>, in the far lane of Rideshare Pickup (South Lobby escalators or elevators). ' +
+        'It goes straight to ' + esc(list(L.direct)) + '. Airport trips run at limited times, and part of that ride is on surface streets.</p>' +
+        '<p class="fine">One ride ' + esc(L.fares.single) + ' · round trip ' + esc(L.fares.round) + ' · day pass ' + esc(L.fares.day) + ' · 2 and under ride free · buy at ' +
+        ln('https://vegasloop.com/', 'vegasloop.com') + ' or scan the QR code at the station</p>' +
+        '<p class="fine"><b>Stations open now:</b> ' + esc(L.active.join(' · ')) + (L.soon && L.soon.length ? '<br><b>Opening soon:</b> ' + esc(L.soon.join(' · ')) : '') + '</p></div>' +
+      '<div class="gt-mode"><h4>Monorail · SAHARA to MGM Grand</h4><p>The nearest station is <b>SAHARA</b>, about half a mile north. From SAHARA’s main entrance, stay right and walk toward the back of the resort until you see Starbucks; ' +
+        'the walkway to the station is near the Alexandria Tower. Take the escalator or elevator to level 2 for tickets. ' + ln(route(stationAt('SAHARA Las Vegas'), 'walking'), 'Walking map') + '</p>' +
+        '<p class="fine">' + esc(MONO.join(' → ')) + ' · a train every 4–8 minutes · ' + esc(M.hours.map(h => h[0] + ' ' + h[1]).join(' · ')) +
+        ' · one ride ' + esc(M.fares.one) + ' (' + esc(M.fares.one_e) + ' online) · 1-day pass ' + esc(M.fares.day) + ' (' + esc(M.fares.day_e) + ' online) · 5 and under ride free · ' +
+        'Nevada residents ride for $1 with a Nevada ID at the booth · elevators at every station</p></div>' +
+      '<div class="gt-mode"><h4>Bus · the Deuce, around the clock</h4><p>Down the Strip: the stop at <b>Circus Circus</b>, right across Las Vegas Blvd. Toward Downtown and Fremont Street: the Deuce heading north.</p>' +
+        '<p class="fine">Every place below has a bus-times map with the exact stop and the next bus. ' + ln('https://www.rtcsnv.com/', 'RTC fares and passes') + '</p></div></div>' +
+      (checked ? '<p class="fine gt-checked">Loop, monorail and Fontainebleau facts last checked ' + esc(new Date(checked + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + ' on the operators’ own sites.</p>' : '');
+    const card = (d, i) => {
+      const h = BR.howTo(d);
+      return '<div class="gd"><h4><span>' + esc(d[0]) + '</span><small>' + (h.mi < 0.25 ? 'next door' : h.mi.toFixed(1) + ' mi') + '</small></h4><ul>' +
+        h.opts.map(x => '<li><b>' + esc(x.k) + '</b>' + (x.s ? ' · ' + esc(x.s) : '') + '<span class="gd-btns">' + x.links.map(l => ln(l[1], l[0], 'gd-btn')).join('') + '</span></li>').join('') + '</ul>' +
+        (h.tip ? '<p class="fine">' + esc(h.tip) + '</p>' : '') + '<button type="button" class="gd-copy" data-gcopy="' + i + '">Copy for the guest</button></div>';
+    };
+    el.innerHTML = how + '<h3 class="gt-h">Where to? Every way to get there</h3><p class="fine">Miles are straight-line from Fontainebleau. ' +
+      '“Copy for the guest” puts every option and its link on the clipboard, ready to paste into a text or an email.</p><div class="gd-grid">' + BR.DEST.map(card).join('') + '</div>' +
+      '<div class="gt-grid"><div class="gt-card"><h3>Transit, airport &amp; roads</h3><ul class="gt-links">' +
+      BR.LINKS.map(l => '<li>' + ln(l[1], l[0]) + '</li>').join('') + '</ul></div>' +
+      '<div class="gt-card"><h3>Good to know at the desk</h3><ul class="gt-tips">' +
       '<li><b>21 and over</b> to gamble, drink, or get into nightclubs and dayclubs: guests need a government photo ID.</li>' +
       '<li><b>Big-event nights</b> (Allegiant Stadium, T-Mobile Arena, Sphere) jam the Strip: send guests early, or have them walk the last stretch.</li>' +
       '<li><b>Allegiant Stadium</b> uses a clear-bag policy: check the venue page before a game or concert.</li>' +
       '<li><b>Sphere</b> sits behind The Venetian; guests can walk over from The Venetian.</li>' +
       '<li><b>Downtown</b> is about 15 minutes by car; the Deuce bus runs down the Strip around the clock.</li>' +
       '<li><b>Walkable from here:</b> Resorts World, Wynn &amp; Encore, SAHARA, Circus Circus and the Convention Center.</li></ul></div></div>';
+    el.onclick = e => {
+      const b = e.target.closest('[data-gcopy]'); if (!b) return;
+      const d = BR.DEST[+b.dataset.gcopy], g = routeText(d);
+      copy(g.txt, 'Copied: every way to ' + d[0].replace(/[“”]/g, '') + ', ready to paste into a text or an email', g.html);
+    };
   };
 
   /* ---------- an honest warning when the listings have not refreshed for a while ---------- */

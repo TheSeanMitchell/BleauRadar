@@ -46,7 +46,7 @@ jobs:
         run: |
           git config user.name  "Mitchell Sean Vasseur"
           git config user.email "TheSeanMitchell@users.noreply.github.com"
-          git add data/events.json data/news.json data/health.json data/seen.json data/cv_cache.json data/vegascom.json
+          git add data/events.json data/news.json data/health.json data/seen.json data/cv_cache.json data/vegascom.json data/transit.json
           if git diff --cached --quiet; then
             echo "Nothing changed."
             exit 0

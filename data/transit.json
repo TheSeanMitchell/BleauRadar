@@ -1,0 +1,65 @@
+{
+ "loop": {
+  "active": [
+   "LVCC South",
+   "LVCC West",
+   "LVCC Central",
+   "LVCC Central Plaza",
+   "LVCC Riviera",
+   "Resorts World",
+   "Encore",
+   "Westgate",
+   "Fontainebleau",
+   "Sahara",
+   "Airport T1",
+   "Airport T3",
+   "Turnberry Towers"
+  ],
+  "soon": [
+   "Virgin",
+   "Hughes Center",
+   "4744 Paradise (by UNLV)",
+   "Renaissance Hotel",
+   "Hyatt Place",
+   "Stirling Club",
+   "The Collective",
+   "And 7 more!"
+  ],
+  "stations_checked": "2026-12-17",
+  "fares": {
+   "single": "$4.25",
+   "round": "$7",
+   "day": "$12.50"
+  },
+  "direct": [
+   "Las Vegas Convention Center (all terminals)",
+   "Wynn",
+   "Encore",
+   "Resorts World Las Vegas"
+  ],
+  "fb_checked": "2026-12-17"
+ },
+ "mono": {
+  "hours": [
+   [
+    "Monday",
+    "7 am – 12 midnight"
+   ],
+   [
+    "Tuesday – Thursday",
+    "7am – 2 am"
+   ],
+   [
+    "Friday – Sunday",
+    "7 am – 3 am"
+   ]
+  ],
+  "fares": {
+   "one": "$6.25",
+   "one_e": "$5.75",
+   "day": "$15.50",
+   "day_e": "$13.95"
+  },
+  "checked": "2026-12-17"
+ }
+}
