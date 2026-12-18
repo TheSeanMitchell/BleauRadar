@@ -1,21 +1,21 @@
 {
- "built_utc": "2026-12-18T17:14:12Z",
- "build_seconds": 84.7,
- "events": 8801,
+ "built_utc": "2026-12-18T17:18:21Z",
+ "build_seconds": 84.9,
+ "events": 8758,
  "next_7_days": 747,
- "next_30_days": 2456,
- "next_90_days": 5565,
+ "next_30_days": 2417,
+ "next_90_days": 5522,
  "fontainebleau_events": 93,
- "venues": 283,
+ "venues": 282,
  "by_group": {
   "attraction": 407,
   "wellness": 1,
   "dayclub": 41,
   "festival": 729,
-  "adult": 1211,
+  "adult": 1174,
   "concert": 706,
-  "show": 566,
-  "comedy": 2039,
+  "show": 565,
+  "comedy": 2034,
   "sports": 148,
   "theater": 2742,
   "lounge": 18,
@@ -32,24 +32,24 @@
   "Ticketmaster": "no key",
   "Vegas4Locals": 1099,
   "Visit Las Vegas": 219,
-  "Vegas.com shows read": "238 this run, 238 of 238 on file",
-  "Vegas.com performances": 1822,
+  "Vegas.com shows read": "45 this run, 238 of 238 on file",
+  "Vegas.com performances": 1761,
   "just announced": 85,
   "listed in the last 7 days": 176,
-  "news raw": 3448,
-  "news kept": 355,
+  "news raw": 3513,
+  "news kept": 358,
   "news filtered": {
-   "not a concierge topic": 198,
-   "not Vegas": 1375,
-   "off-topic": 389,
-   "stale or copy site": 110,
-   "promo": 30
+   "not a concierge topic": 200,
+   "not Vegas": 1415,
+   "off-topic": 395,
+   "stale or copy site": 105,
+   "promo": 31
   },
   "trends": 10,
   "fb offers": 7,
   "buzz marks": 0,
-  "kept from the last good Concerts.Vegas read": 5708,
-  "dates with a price": 1937,
+  "kept from the last good Concerts.Vegas read": 5699,
+  "dates with a price": 1904,
   "prices left out as add-ons": 11,
   "left out by the word list": 4
  },
@@ -222,5 +222,7 @@
   "Wynn Nightlife XS (official)": 31,
   "Las Vegas (merged)": 1165
  },
- "errors": {}
+ "errors": {
+  "LIV Las Vegas": "HTTP Error 403: Forbidden"
+ }
 }
