@@ -1,12 +1,12 @@
 {
- "built_utc": "2026-12-18T17:24:37Z",
- "build_seconds": 75.2,
- "events": 8865,
- "next_7_days": 748,
- "next_30_days": 2428,
- "next_90_days": 5550,
+ "built_utc": "2026-12-18T17:41:50Z",
+ "build_seconds": 91.7,
+ "events": 8983,
+ "next_7_days": 763,
+ "next_30_days": 2480,
+ "next_90_days": 5639,
  "fontainebleau_events": 193,
- "venues": 283,
+ "venues": 287,
  "by_group": {
   "attraction": 407,
   "wellness": 1,
@@ -14,12 +14,12 @@
   "festival": 729,
   "adult": 1173,
   "concert": 706,
-  "show": 567,
-  "comedy": 2040,
+  "show": 604,
+  "comedy": 2041,
   "sports": 148,
   "theater": 2742,
   "lounge": 18,
-  "nightclub": 230,
+  "nightclub": 310,
   "headliner": 17
  },
  "onsale_alerts": 2,
@@ -32,26 +32,27 @@
   "Ticketmaster": "no key",
   "Vegas4Locals": 1099,
   "Visit Las Vegas": 219,
-  "LIV Las Vegas (kept from the last build)": 120,
+  "Drai's": 80,
+  "LIV Las Vegas (kept from the last build)": 110,
   "Vegas.com shows read": "45 this run, 238 of 238 on file",
-  "Vegas.com performances": 1778,
+  "Vegas.com performances": 1844,
   "just announced": 83,
   "listed in the last 7 days": 174,
-  "news raw": 3540,
-  "news kept": 359,
+  "news raw": 3519,
+  "news kept": 360,
   "news filtered": {
-   "promo": 32,
-   "not a concierge topic": 202,
-   "not Vegas": 1412,
+   "not Vegas": 1418,
+   "promo": 33,
+   "not a concierge topic": 197,
    "off-topic": 396,
-   "stale or copy site": 109
+   "stale or copy site": 103
   },
   "trends": 10,
   "fb offers": 7,
   "buzz marks": 0,
-  "kept from the last good Concerts.Vegas read": 5700,
+  "kept from the last good Concerts.Vegas read": 5701,
   "resale prices far over the box office left out": 44,
-  "dates with a price": 1871,
+  "dates with a price": 1911,
   "prices left out as add-ons": 11,
   "left out by the word list": 4
  },
@@ -225,6 +226,7 @@
   "Las Vegas (merged)": 1165
  },
  "errors": {
-  "LIV Las Vegas": "HTTP Error 403: Forbidden"
+  "LIV Las Vegas": "HTTP Error 403: Forbidden",
+  "Club calendars": "HTTP Error 403: Forbidden"
  }
 }
