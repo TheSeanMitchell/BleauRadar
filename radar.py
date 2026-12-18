@@ -740,6 +740,73 @@ def club_calendars():
     return out
 
 
+FSE = "https://fremontstreetexperience.com"
+
+
+def _fse_lineup(url):
+    """'Main Street (between Circa and Golden Gate): 8pm Dr Rock, 11pm Sugar · 1st Street Stage ...' from a night's page."""
+    p = htmllib.unescape(_uv_get(url))
+    lines = [x.strip() for x in re.split(r"<[^>]+>", p) if x.strip()]
+    try:
+        i = next(k for k, x in enumerate(lines) if re.match(r"Tonight.s Lineup", x))
+    except StopIteration:
+        return ""
+    stages, cur = [], None
+    for k in range(i + 1, min(i + 80, len(lines))):
+        x = lines[k]
+        if re.match(r"Parking$|Get Directions|Featured Event", x):
+            break
+        slot = re.match(r"(\d{1,2}(?::\d\d)?\s*[ap]m)\s*[–-]\s*\d{1,2}(?::\d\d)?\s*[ap]m:\s*(.+)$", x, re.I)
+        if slot and cur is not None:
+            if not re.fullmatch(r"dj|house music", slot.group(2).strip(), re.I):
+                cur[1].append("%s %s" % (slot.group(1).replace(" ", ""), slot.group(2).strip()))
+        elif k + 1 < len(lines) and lines[k + 1].startswith("In between"):
+            cur = [x + " (" + lines[k + 1][3:].strip() + ")", []]
+            stages.append(cur)
+    return " · ".join("%s: %s" % (s, ", ".join(a)) for s, a in stages if a).replace("Queenss", "Queens")[:420]
+
+
+def fremont_calendar():
+    """Fremont Street Experience's own calendar (major update, 18 Dec 2026): the free live music on its stages every
+    night with that night's bands (the next 10 nights), and its special nights such as the New Year's Eve countdown."""
+    today = lv_today()
+    y, m, d = map(int, today.split("-"))
+    end = datetime.fromtimestamp(NOW + 90 * 86400, timezone.utc).strftime("%Y-%m-%d")
+    j = json.loads(fetch(FSE + "/wp-admin/admin-ajax.php?action=eventorganiser-fullcal&start=%s&end=%s&timeformat=g%%3Ai%%20a"
+                         "&category=live-entertainment%%2Cspecial-event%%2Choliday-event%%2Cfree-concerts%%2C" % (today, end),
+                         accept="application/json"))
+    out, lined = [], 0
+    for x in sorted(j, key=lambda x: x.get("start") or ""):
+        s, e2 = x.get("start") or "", x.get("end") or ""
+        m1 = re.match(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)", s)
+        if not m1 or s[:10] < today:
+            continue
+        yy, mo, dd, hh, mi = map(int, m1.groups())
+        t = htmllib.unescape(x.get("title") or "").strip()
+        nightly = re.match(r"free live entertainment", t, re.I)
+        e = {"t": "Free live music on Fremont Street" if nightly else t[:110], "v": "Fremont Street Experience", "d": s[:10],
+             "tm": pp._clock(hh, mi), "ts": pp.lv_ts(yy, mo, dd, hh, mi), "ty": "festival", "gr": "festival",
+             "u": x.get("url") or FSE + "/calendar/", "src": "Fremont Street Experience"}
+        m2 = re.match(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)", e2)
+        if m2:
+            e["end"] = pp.lv_ts(*map(int, m2.groups()))
+        if nightly:
+            e["free"] = 1                 # only the nightly stages are free (the New Year's Eve countdown is ticketed)
+            e["desc"] = "Free live bands and DJs on the Fremont Street Experience stages under the Viva Vision canopy, all evening."
+            if lined < 10 and x.get("url"):
+                try:
+                    lu = _fse_lineup(x["url"])
+                except Exception:
+                    lu = ""
+                if lu:
+                    e["desc"] = "Free on the Fremont Street stages tonight. " + lu
+                    lined += 1
+                time.sleep(0.4)
+        out.append(e)
+    STATS["Fremont Street Experience"] = "%d nights, %d with the night's lineup" % (len(out), lined)
+    return out
+
+
 EB_CATS = ["music", "performing-arts", "nightlife", "holiday", "food-and-drink"]   # an event under two pages keeps the first
 EB_KIND = {"music": ("concert", "concert"), "performing-arts": ("theater", "theater"), "nightlife": ("club", "nightclub"),
            "holiday": ("festival", "festival"), "food-and-drink": ("festival", "festival")}
@@ -751,14 +818,15 @@ EB_SKIP_VENUE = re.compile(r"restaurant of the (week|month)|online|\btba\b|cabar
 def eventbrite_vegas():
     """Eventbrite's Las Vegas category pages (major update, 18 Dec 2026): parties, crawls, local concerts, comedy and food
     nights the big ticket sites miss. Each page carries about 20 events as schema.org data (name, date, place, link)."""
-    out, seen = [], set()
+    out, seen, failed, last = [], set(), [], ""
     for cat in EB_CATS:
         for page in (1, 2):
             try:
                 h = fetch("https://www.eventbrite.com/d/nv--las-vegas/%s--events/?page=%d" % (cat, page), accept="text/html")
             except Exception as e:
-                if not out:
-                    ERRORS["Eventbrite"] = str(e)[:140]
+                if page == 1:
+                    failed.append(cat)
+                    last = str(e)[:140]
                 break
             for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', h, re.S):
                 try:
@@ -800,6 +868,12 @@ def eventbrite_vegas():
                     e["cat"] = cat.replace("-", " ").title()
                     out.append(e)
             time.sleep(0.6)
+    if failed:       # Eventbrite turns GitHub's runners away now and then (HTTP 405): a refused page keeps its last good events
+        names = set(c.replace("-", " ").title() for c in failed)
+        keep = [e for e in (load_json("events.json", {}).get("events") or []) if e.get("src") == "Eventbrite"
+                and e.get("cat") in names and e.get("u") not in seen and max(e.get("ts", 0), e.get("end", 0)) >= NOW - 43200]
+        out += keep
+        STATS["Eventbrite (kept from the last build)"] = "%d (%s refused: %s)" % (len(keep), ", ".join(failed), last)
     STATS["Eventbrite"] = len(out)
     return out
 
@@ -1729,6 +1803,7 @@ def main():
     clubs = safe("Club calendars", club_calendars, [])
     drais = safe("Drai's", drais_calendar, [])
     ebv = safe("Eventbrite", eventbrite_vegas, [])
+    fse = safe("Fremont Street Experience", fremont_calendar, [])
 
     def last_good(src, got, name):
         """A source that fails this run keeps its listings from the last build for the dates it could not read: the
@@ -1749,6 +1824,7 @@ def main():
     clubs = last_good("Club calendar (official)", clubs, "Club calendars")
     drais = last_good("Drai's (official)", drais, "Drai's")
     ebv = last_good("Eventbrite", ebv, "Eventbrite")
+    fse = last_good("Fremont Street Experience", fse, "Fremont Street Experience")
     vc = safe("Vegas.com", lambda: vegascom(load_json("vegascom.json", {})), None)
     vcev = safe("Vegas.com performances", lambda: vc_events(vc), []) if vc else []
     log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d, Vegas4Locals %d, Vegas.com %d, Visit Las Vegas %d"
@@ -1757,7 +1833,7 @@ def main():
     pp_list = [e for e in vg + cur + fests if e.get("region", "vegas") == "vegas"]
     safe("ticket marks", lambda: pp.lv_ticket_marks(pp_list), None)
     work_skip = re.compile(r"\bmidget|\bavn\b|adult film|\bporn|\bxxx\b|strip club|gentlem[ae]n'?s club", re.I)
-    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev + vlv + liv + clubs + drais + ebv if not work_skip.search(e.get("t") or "")])
+    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev + vlv + liv + clubs + drais + ebv + fse if not work_skip.search(e.get("t") or "")])
     events = [e for e in events if max(e["ts"], e.get("end", 0)) >= NOW - 43200
               and e["ts"] <= NOW + HORIZON_DAYS * 86400]
 
@@ -1900,7 +1976,7 @@ def seed_liv():
     d = load_json("events.json", {})
     readers = [("LIV Las Vegas", liv_calendar, 20)]
     if "--desk" in sys.argv:
-        readers += [("Club calendar (official)", club_calendars, 20), ("Drai's (official)", drais_calendar, 10)]
+        readers += [("Club calendar (official)", club_calendars, 20), ("Drai's (official)", drais_calendar, 10), ("Eventbrite", eventbrite_vegas, 40)]
     evs = d.get("events") or []
     for src, fn, least in readers:
         try:
