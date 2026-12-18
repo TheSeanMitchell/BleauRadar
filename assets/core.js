@@ -122,7 +122,7 @@ window.BR = window.BR || {};
     R_('ARIA & Vdara', 'Center Strip', /\baria\b|vdara|\bjewel\b|liquid pool|shops at crystals|toca madera/i, 'https://aria.mgmresorts.com'),
     R_('Waldorf Astoria', 'Center Strip', /waldorf/i, ''),
     R_('Park MGM & NoMad', 'Center Strip', /park mgm|nomad|dolby live|on the record|eataly/i, 'https://parkmgm.mgmresorts.com'),
-    R_('MGM Grand', 'South Strip', /mgm grand|k[aà] theat|hakkasan|wet republic|copperfield|garden arena|jabbawockeez/i, 'https://mgmgrand.mgmresorts.com'),
+    R_('MGM Grand', 'South Strip', /mgm grand|k[aà] theat|hakkasan|wet republic|palm tree beach|copperfield|garden arena|jabbawockeez/i, 'https://mgmgrand.mgmresorts.com'),
     R_('New York-New York', 'South Strip', /new york.new york|\bnyny\b|big apple coaster/i, 'https://newyorknewyork.mgmresorts.com'),
     R_('Excalibur', 'South Strip', /excalibur|thunderland|thunder from down under|tournament of kings/i, 'https://excalibur.mgmresorts.com'),
     R_('Luxor', 'South Strip', /\bluxor\b|blue man|carrot top|atrium showroom|fantasy theat|battlebots/i, 'https://luxor.mgmresorts.com'),

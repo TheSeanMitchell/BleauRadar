@@ -673,6 +673,96 @@ def liv_calendar():
     return out
 
 
+# The clubs' own booking calendars (Audit #001 major update, 18 Dec 2026): TAO Group and Zouk Group sell every night
+# through the same booking system, whose month view lists each night with the DJ or artist; the door time is on
+# each night's own page. (manageents, venue id, the name the desk knows it by, dayclub?)
+UV_VENUES = [("61", "1108", "Marquee Nightclub", 0), ("61", "1109", "Marquee Dayclub", 1), ("61", "1112", "TAO Nightclub", 0),
+             ("61", "1113", "TAO Beach Dayclub", 1), ("61", "1085", "Hakkasan Nightclub", 0), ("61", "1089", "OMNIA Nightclub", 0),
+             ("61", "40911541686", "OMNIA Dayclub", 1), ("61", "1117", "Palm Tree Beach Club", 1),
+             ("1017", "505115", "Zouk Nightclub", 0)]
+UV_BASE = "https://booketing.com"
+
+
+def _uv_get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    return urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "replace")
+
+
+def club_calendars():
+    """Marquee, TAO, Hakkasan, OMNIA, Palm Tree and Zouk: six months of nights from each club's own calendar."""
+    out, seen, timed = [], set(), 0
+    today = lv_today()
+    months = []
+    y, m = int(today[:4]), int(today[5:7])
+    for _ in range(6):
+        months.append("%02d%02d01" % (y % 100, m))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    for ent, vid, name, day in UV_VENUES:
+        for mo in months:
+            h = _uv_get(UV_BASE + "/uvcore/house/uvcore.proxy.html?action=uvpx_loadcalmonth&sourcecode=microsite&sourceloc=house"
+                        "&manageents=%s&venueid=%s&feedtoken=venuecodes=VEN%s&fd=%s" % (ent, vid, vid, mo))
+            for td in h.split("<td class='")[1:]:
+                dm = re.search(r"uvtddate-(\d{4}-\d\d-\d\d)", td)
+                if not dm or dm.group(1) < today:
+                    continue
+                for a in re.finditer(r"<a href='([^']+)'.*?<div class='name'>([^<]*)</div>", td, re.S):
+                    href, t = a.group(1), htmllib.unescape(a.group(2)).strip()
+                    if not t or href in seen:
+                        continue
+                    seen.add(href)
+                    yy, mm, dd = map(int, dm.group(1).split("-"))
+                    out.append({"t": t[:110], "v": name, "d": dm.group(1), "tm": "", "ts": pp.lv_ts(yy, mm, dd, 11 if day else 22, 30),
+                                "ty": "pool" if day else "club", "gr": "dayclub" if day else "nightclub",
+                                "u": UV_BASE + href, "src": "Club calendar (official)"})
+            time.sleep(0.25)
+    for e in sorted(out, key=lambda e: e["ts"]):           # each night's own page gives its door time
+        if e["ts"] > NOW + 45 * 86400 or timed >= 140:
+            continue
+        try:
+            p = re.sub(r"<[^>]+>", " ", _uv_get(e["u"]))
+        except Exception:
+            continue
+        tm = re.search(r"Doors Open:\s*(\d{1,2})(?::(\d\d))?\s*([AP])\.?M", p, re.I)
+        if tm:
+            hh, mi = int(tm.group(1)) % 12 + (12 if tm.group(3).upper() == "P" else 0), int(tm.group(2) or 0)
+            y, mo_, d = map(int, e["d"].split("-"))
+            e["tm"], e["ts"] = pp._clock(hh, mi), pp.lv_ts(y, mo_, d, hh, mi) + (86400 if hh < 6 else 0)
+            timed += 1
+        time.sleep(0.2)
+    STATS["Club calendars (TAO Group, Zouk)"] = "%d nights, %d with door times" % (len(out), timed)
+    return out
+
+
+def drais_calendar():
+    """Drai's After Hours, Nightclub and Beachclub from the group's own events page (each night, artist and start time)."""
+    h = _uv_get("https://www.draisgroup.com/events/")
+    out, seen = [], set()
+    for card in h.split('class="event-card w-dyn-item"')[1:]:
+        txt = [x.strip() for x in re.split(r"<[^>]+>", card) if x.strip()]
+        dts = [(i, x) for i, x in enumerate(txt) if re.match(r"[A-Z][a-z]+ \d{1,2}, 20\d\d \d{1,2}:\d\d [AP]M$", x)]
+        if not dts:
+            continue
+        i, when = dts[-1]
+        name = htmllib.unescape(txt[i + 1]) if i + 1 < len(txt) else ""
+        loc = re.search(r'itemprop="location".*?itemprop="name" content="([^"]*)"', card, re.S)
+        venue = htmllib.unescape(loc.group(1)) if loc else "Drai's"
+        url = re.search(r'href="(https://speakeasygo\.com/[^"]+)"', card)
+        try:
+            dt = datetime.strptime(when, "%B %d, %Y %I:%M %p")
+        except ValueError:
+            continue
+        if not name or (name, when, venue) in seen:
+            continue
+        seen.add((name, when, venue))
+        beach = "beach" in venue.lower()
+        out.append({"t": name[:110], "v": venue, "d": dt.strftime("%Y-%m-%d"), "tm": pp._clock(dt.hour, dt.minute),
+                    "ts": pp.lv_ts(dt.year, dt.month, dt.day, dt.hour, dt.minute), "ty": "pool" if beach else "club",
+                    "gr": "dayclub" if beach else "nightclub", "u": htmllib.unescape(url.group(1)) if url else "https://www.draisgroup.com/events/",
+                    "src": "Drai's (official)"})
+    STATS["Drai's"] = len(out)
+    return out
+
+
 def _faq(ld, rx):
     for q in ld:
         if re.search(rx, q.get("name") or "", re.I):
@@ -901,7 +991,7 @@ def from_pp(e):
     return o
 
 
-SRC_RANK = {"Fontainebleau Las Vegas": 0, "LIV Las Vegas": 0.5, "Concerts.Vegas": 2, "Ticketmaster": 3, "Vegas4Locals": 4, "Vegas.com": 5}
+SRC_RANK = {"Fontainebleau Las Vegas": 0, "LIV Las Vegas": 0.5, "Club calendar (official)": 0.6, "Drai's (official)": 0.6, "Concerts.Vegas": 2, "Ticketmaster": 3, "Vegas4Locals": 4, "Vegas.com": 5}
 
 
 def _absorb(base, other):
@@ -1565,6 +1655,8 @@ def main():
     v4l = safe("Vegas4Locals", v4l_calendar, [])
     vlv = safe("Visit Las Vegas", visit_lv, [])
     liv = safe("LIV Las Vegas", liv_calendar, [])
+    clubs = safe("Club calendars", club_calendars, [])
+    drais = safe("Drai's", drais_calendar, [])
 
     def last_good(src, got, name):
         """A source that fails this run keeps its listings from the last build for the dates it could not read: the
@@ -1582,6 +1674,8 @@ def main():
     v4l = last_good("Vegas4Locals", v4l, "Vegas4Locals")
     vlv = last_good("Visit Las Vegas", vlv, "Visit Las Vegas")
     liv = last_good("LIV Las Vegas", liv, "LIV Las Vegas")
+    clubs = last_good("Club calendar (official)", clubs, "Club calendars")
+    drais = last_good("Drai's (official)", drais, "Drai's")
     vc = safe("Vegas.com", lambda: vegascom(load_json("vegascom.json", {})), None)
     vcev = safe("Vegas.com performances", lambda: vc_events(vc), []) if vc else []
     log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d, Vegas4Locals %d, Vegas.com %d, Visit Las Vegas %d"
@@ -1590,7 +1684,7 @@ def main():
     pp_list = [e for e in vg + cur + fests if e.get("region", "vegas") == "vegas"]
     safe("ticket marks", lambda: pp.lv_ticket_marks(pp_list), None)
     work_skip = re.compile(r"\bmidget|\bavn\b|adult film|\bporn|\bxxx\b|strip club|gentlem[ae]n'?s club", re.I)
-    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev + vlv + liv if not work_skip.search(e.get("t") or "")])
+    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev + vlv + liv + clubs + drais if not work_skip.search(e.get("t") or "")])
     events = [e for e in events if max(e["ts"], e.get("end", 0)) >= NOW - 43200
               and e["ts"] <= NOW + HORIZON_DAYS * 86400]
 
@@ -1722,17 +1816,29 @@ def main():
 
 
 def seed_liv():
-    """Run on a desk computer with `python radar.py --liv`: LIV's site turns GitHub's runners away (403), so its nights are
-    read here and written into events.json; every refresh on GitHub keeps them (last_good) until the next read here."""
+    """Run on a desk computer with `python radar.py --liv` (or --desk): some clubs' sites turn GitHub's runners away (LIV
+    answers 403), so their nights are read here and written into events.json; every refresh on GitHub keeps them
+    (last_good) until the next read here. --desk also reads the TAO Group/Zouk calendars and Drai's."""
     d = load_json("events.json", {})
-    liv = liv_calendar()
-    if len(liv) < 20:
-        raise SystemExit("LIV gave %d nights - nothing changed" % len(liv))
-    d["events"] = sorted([e for e in d.get("events") or [] if e.get("src") != "LIV Las Vegas"] + liv, key=lambda e: (e.get("ts") or 0, e["t"]))
+    readers = [("LIV Las Vegas", liv_calendar, 20)]
+    if "--desk" in sys.argv:
+        readers += [("Club calendar (official)", club_calendars, 20), ("Drai's (official)", drais_calendar, 10)]
+    evs = d.get("events") or []
+    for src, fn, least in readers:
+        try:
+            got = fn()
+        except Exception as e:
+            print(src, "failed:", e)
+            continue
+        if len(got) < least:
+            print("%s gave %d nights - kept the old ones" % (src, len(got)))
+            continue
+        evs = [e for e in evs if e.get("src") != src] + got
+        print(src, "nights written:", len(got))
+    d["events"] = sorted(evs, key=lambda e: (e.get("ts") or 0, e["t"]))
     d["count"] = len(d["events"])
     write_json("events.json", d, lines_key="events")
-    print("LIV nights written:", len(liv))
 
 
 if __name__ == "__main__":
-    seed_liv() if "--liv" in sys.argv else main()
+    seed_liv() if ("--liv" in sys.argv or "--desk" in sys.argv) else main()
