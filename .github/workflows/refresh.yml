@@ -2,13 +2,11 @@ name: Refresh the listings
 
 on:
   schedule:
-    # Six times a day (UTC). In Las Vegas winter time: about midnight, 5 AM, 9 AM, noon, 5 PM and 9 PM,
-    # plus two spare runs (about 7:50 AM and 7:50 PM) in case GitHub skips one.
+    # Every hour, at 17 minutes past (18 Dec 2026). GitHub skipped most of the eight daily times used before, or
+    # started them 1-3 hours late (Dec 14-17: only 2 to 6 runs a day; on Dec 15 none from 4:17 AM to 10:38 PM
+    # Las Vegas time), so asking every hour keeps the site fresh through the desk's whole day.
     # Off the hour: GitHub delays or drops scheduled runs at the top of the hour when it is busy.
-    # 13 Dec 2026: the first schedule never fired on this new repository (every run so far came from a push);
-    # changing the times registers it again.
-    - cron: '23 1,5,8,13,17,20 * * *'
-    - cron: '53 3,15 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:        # "Run workflow" button on the Actions tab
   push:
     branches: [ main ]
