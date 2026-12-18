@@ -690,7 +690,7 @@ def _uv_get(url):
 
 def club_calendars():
     """Marquee, TAO, Hakkasan, OMNIA, Palm Tree and Zouk: six months of nights from each club's own calendar."""
-    out, seen, timed = [], set(), 0
+    out, seen, timed, fails = [], set(), 0, []
     today = lv_today()
     months = []
     y, m = int(today[:4]), int(today[5:7])
@@ -699,8 +699,15 @@ def club_calendars():
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     for ent, vid, name, day in UV_VENUES:
         for mo in months:
-            h = _uv_get(UV_BASE + "/uvcore/house/uvcore.proxy.html?action=uvpx_loadcalmonth&sourcecode=microsite&sourceloc=house"
-                        "&manageents=%s&venueid=%s&feedtoken=venuecodes=VEN%s&fd=%s" % (ent, vid, vid, mo))
+            try:
+                h = _uv_get(UV_BASE + "/uvcore/house/uvcore.proxy.html?action=uvpx_loadcalmonth&sourcecode=microsite&sourceloc=house"
+                            "&manageents=%s&venueid=%s&feedtoken=venuecodes=VEN%s&fd=%s" % (ent, vid, vid, mo))
+            except Exception as e:        # one refused month is skipped; refused everywhere = the reader failed (last_good)
+                fails.append(str(e))
+                if len(fails) >= 6 and not out:
+                    raise
+                time.sleep(2)
+                continue
             for td in h.split("<td class='")[1:]:
                 dm = re.search(r"uvtddate-(\d{4}-\d\d-\d\d)", td)
                 if not dm or dm.group(1) < today:
@@ -714,7 +721,7 @@ def club_calendars():
                     out.append({"t": t[:110], "v": name, "d": dm.group(1), "tm": "", "ts": pp.lv_ts(yy, mm, dd, 11 if day else 22, 30),
                                 "ty": "pool" if day else "club", "gr": "dayclub" if day else "nightclub",
                                 "u": UV_BASE + href, "src": "Club calendar (official)"})
-            time.sleep(0.25)
+            time.sleep(0.6)
     for e in sorted(out, key=lambda e: e["ts"]):           # each night's own page gives its door time
         if e["ts"] > NOW + 45 * 86400 or timed >= 140:
             continue
@@ -728,8 +735,72 @@ def club_calendars():
             y, mo_, d = map(int, e["d"].split("-"))
             e["tm"], e["ts"] = pp._clock(hh, mi), pp.lv_ts(y, mo_, d, hh, mi) + (86400 if hh < 6 else 0)
             timed += 1
-        time.sleep(0.2)
+        time.sleep(0.5)
     STATS["Club calendars (TAO Group, Zouk)"] = "%d nights, %d with door times" % (len(out), timed)
+    return out
+
+
+EB_CATS = ["music", "performing-arts", "nightlife", "holiday", "food-and-drink"]   # an event under two pages keeps the first
+EB_KIND = {"music": ("concert", "concert"), "performing-arts": ("theater", "theater"), "nightlife": ("club", "nightclub"),
+           "holiday": ("festival", "festival"), "food-and-drink": ("festival", "festival")}
+EB_SKIP = re.compile(r"gayvn|\bavn\b|adult (film|star)|speed dating|singles mixer|\bexpo booth|vendor (booth|spot)|"
+                     r"\bmastermind\b|investor|real estate|\bcrypto|certification|bootcamp|masterclass|course\b|\bupgrade\b|bondage|fetish|\bkink|lingerie|\bstripper", re.I)
+EB_SKIP_VENUE = re.compile(r"restaurant of the (week|month)|online|\btba\b|cabaret|gentlem[ae]n|\bto be announced\b|^tba$", re.I)
+
+
+def eventbrite_vegas():
+    """Eventbrite's Las Vegas category pages (major update, 18 Dec 2026): parties, crawls, local concerts, comedy and food
+    nights the big ticket sites miss. Each page carries about 20 events as schema.org data (name, date, place, link)."""
+    out, seen = [], set()
+    for cat in EB_CATS:
+        for page in (1, 2):
+            try:
+                h = fetch("https://www.eventbrite.com/d/nv--las-vegas/%s--events/?page=%d" % (cat, page), accept="text/html")
+            except Exception as e:
+                if not out:
+                    ERRORS["Eventbrite"] = str(e)[:140]
+                break
+            for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', h, re.S):
+                try:
+                    j = json.loads(b)
+                except ValueError:
+                    continue
+                for it in (j.get("itemListElement") or []) if isinstance(j, dict) else []:
+                    ev = it.get("item") or {}
+                    u, t = clean_url(ev.get("url") or ""), htmllib.unescape(ev.get("name") or "").strip()
+                    loc = ev.get("location") or {}
+                    v = htmllib.unescape(loc.get("name") or "").strip()
+                    city = ((loc.get("address") or {}).get("addressLocality") or "").lower()
+                    sd, ed = (ev.get("startDate") or "")[:10], (ev.get("endDate") or "")[:10]
+                    if not u or u in seen or not t or not v or not re.match(r"\d{4}-\d\d-\d\d$", sd):
+                        continue
+                    seen.add(u)
+                    if V4L_SKIP.search(t) or EB_SKIP.search(t + " " + (ev.get("description") or "")) or EB_SKIP_VENUE.search(v):
+                        continue
+                    if city and not re.search(r"las vegas|henderson|paradise|summerlin|boulder city|enterprise|spring valley", city):
+                        continue
+                    y, mo, d = map(int, sd.split("-"))
+                    e = {"t": v4l_title(t, v)[:110], "v": v[:80], "d": sd, "tm": "", "ts": pp.lv_ts(y, mo, d, 19, 0),
+                         "ty": "festival", "gr": "festival", "u": u, "src": "Eventbrite"}
+                    if re.match(r"\d{4}-\d\d-\d\d$", ed) and ed > sd:
+                        y2, m2, d2 = map(int, ed.split("-"))
+                        if (datetime(y2, m2, d2) - datetime(y, mo, d)).days > 7:
+                            continue                      # month-long "events" are standing offers, not nights out
+                        e["end"] = pp.lv_ts(y2, m2, d2, 23, 0)
+                    e["ty"], e["gr"] = EB_KIND[cat]
+                    if re.search(r"comedy|comedian|stand-?up", t, re.I):
+                        e["ty"], e["gr"] = "theater", "comedy"
+                    elif re.search(r"\bmagic|magician|illusion", t, re.I):
+                        e["ty"], e["gr"] = "theater", "show"
+                    elif cat == "nightlife" and re.search(r"\bband\b|live music|concert|\brock\b|\bjazz\b|\bblues\b|tribute|\bpunk\b|\bmetal\b", t, re.I):
+                        e["ty"], e["gr"] = "concert", "concert"
+                    desc = clean_desc(ev.get("description") or "")
+                    if desc:
+                        e["desc"] = desc
+                    e["cat"] = cat.replace("-", " ").title()
+                    out.append(e)
+            time.sleep(0.6)
+    STATS["Eventbrite"] = len(out)
     return out
 
 
@@ -991,7 +1062,7 @@ def from_pp(e):
     return o
 
 
-SRC_RANK = {"Fontainebleau Las Vegas": 0, "LIV Las Vegas": 0.5, "Club calendar (official)": 0.6, "Drai's (official)": 0.6, "Concerts.Vegas": 2, "Ticketmaster": 3, "Vegas4Locals": 4, "Vegas.com": 5}
+SRC_RANK = {"Fontainebleau Las Vegas": 0, "LIV Las Vegas": 0.5, "Club calendar (official)": 0.6, "Drai's (official)": 0.6, "Concerts.Vegas": 2, "Ticketmaster": 3, "Vegas4Locals": 4, "Eventbrite": 4.5, "Vegas.com": 5}
 
 
 def _absorb(base, other):
@@ -1657,6 +1728,7 @@ def main():
     liv = safe("LIV Las Vegas", liv_calendar, [])
     clubs = safe("Club calendars", club_calendars, [])
     drais = safe("Drai's", drais_calendar, [])
+    ebv = safe("Eventbrite", eventbrite_vegas, [])
 
     def last_good(src, got, name):
         """A source that fails this run keeps its listings from the last build for the dates it could not read: the
@@ -1676,6 +1748,7 @@ def main():
     liv = last_good("LIV Las Vegas", liv, "LIV Las Vegas")
     clubs = last_good("Club calendar (official)", clubs, "Club calendars")
     drais = last_good("Drai's (official)", drais, "Drai's")
+    ebv = last_good("Eventbrite", ebv, "Eventbrite")
     vc = safe("Vegas.com", lambda: vegascom(load_json("vegascom.json", {})), None)
     vcev = safe("Vegas.com performances", lambda: vc_events(vc), []) if vc else []
     log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d, Vegas4Locals %d, Vegas.com %d, Visit Las Vegas %d"
@@ -1684,7 +1757,7 @@ def main():
     pp_list = [e for e in vg + cur + fests if e.get("region", "vegas") == "vegas"]
     safe("ticket marks", lambda: pp.lv_ticket_marks(pp_list), None)
     work_skip = re.compile(r"\bmidget|\bavn\b|adult film|\bporn|\bxxx\b|strip club|gentlem[ae]n'?s club", re.I)
-    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev + vlv + liv + clubs + drais if not work_skip.search(e.get("t") or "")])
+    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev + vlv + liv + clubs + drais + ebv if not work_skip.search(e.get("t") or "")])
     events = [e for e in events if max(e["ts"], e.get("end", 0)) >= NOW - 43200
               and e["ts"] <= NOW + HORIZON_DAYS * 86400]
 
