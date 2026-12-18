@@ -646,7 +646,10 @@ def liv_calendar():
     """LIV Las Vegas and LIV Beach at Fontainebleau, from the club's own events page (Audit #001, 18 Dec 2026): every
     night it lists, with the DJ or artist and the door time, about six months ahead (other sites had 14 of them)."""
     base = "https://www.livnightclub.com"
-    h = fetch(base + "/las-vegas/events/", timeout=30)
+    # the club's site turns GitHub's runners away as a browser (403) but serves a named bot, like Fontainebleau's own site
+    req = urllib.request.Request(base + "/las-vegas/events/", headers={
+        "User-Agent": "Mozilla/5.0 (compatible; BleauRadarBot/1.0; +https://theseanmitchell.github.io/BleauRadar/)"})
+    h = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
     out, seen = [], set()
     for m in re.finditer(r'<a [^>]*data-liv-event-id="([^"]+)"[^>]*>(.*?)</a>', h, re.S):
         tag, body = m.group(0), m.group(2)
