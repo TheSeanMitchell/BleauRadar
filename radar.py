@@ -901,7 +901,7 @@ def from_pp(e):
     return o
 
 
-SRC_RANK = {"Fontainebleau Las Vegas": 0, "Concerts.Vegas": 2, "Ticketmaster": 3, "Vegas4Locals": 4, "Vegas.com": 5}
+SRC_RANK = {"Fontainebleau Las Vegas": 0, "LIV Las Vegas": 0.5, "Concerts.Vegas": 2, "Ticketmaster": 3, "Vegas4Locals": 4, "Vegas.com": 5}
 
 
 def _absorb(base, other):
@@ -1721,5 +1721,18 @@ def main():
     log("[Done] %.1f s" % (time.time() - t0))
 
 
+def seed_liv():
+    """Run on a desk computer with `python radar.py --liv`: LIV's site turns GitHub's runners away (403), so its nights are
+    read here and written into events.json; every refresh on GitHub keeps them (last_good) until the next read here."""
+    d = load_json("events.json", {})
+    liv = liv_calendar()
+    if len(liv) < 20:
+        raise SystemExit("LIV gave %d nights - nothing changed" % len(liv))
+    d["events"] = sorted([e for e in d.get("events") or [] if e.get("src") != "LIV Las Vegas"] + liv, key=lambda e: (e.get("ts") or 0, e["t"]))
+    d["count"] = len(d["events"])
+    write_json("events.json", d, lines_key="events")
+    print("LIV nights written:", len(liv))
+
+
 if __name__ == "__main__":
-    main()
+    seed_liv() if "--liv" in sys.argv else main()
