@@ -642,6 +642,34 @@ def visit_lv(days=60):
     return out
 
 
+def liv_calendar():
+    """LIV Las Vegas and LIV Beach at Fontainebleau, from the club's own events page (Audit #001, 18 Dec 2026): every
+    night it lists, with the DJ or artist and the door time, about six months ahead (other sites had 14 of them)."""
+    base = "https://www.livnightclub.com"
+    h = fetch(base + "/las-vegas/events/", timeout=30)
+    out, seen = [], set()
+    for m in re.finditer(r'<a [^>]*data-liv-event-id="([^"]+)"[^>]*>(.*?)</a>', h, re.S):
+        tag, body = m.group(0), m.group(2)
+
+        def g(k):
+            x = re.search(k + r'="([^"]*)"', tag)
+            return htmllib.unescape(x.group(1)).strip() if x else ""
+        name, date = g("data-liv-event-name"), g("data-liv-event-date")
+        if not name or not re.match(r"\d{4}-\d\d-\d\d$", date) or (m.group(1), date) in seen:
+            continue
+        seen.add((m.group(1), date))
+        y, mo, d = map(int, date.split("-"))
+        tm = re.search(r"\|\s*(\d{1,2})(?::(\d\d))?\s*([ap])\.?m", body, re.I)
+        hh, mi = (int(tm.group(1)) % 12 + (12 if tm.group(3).lower() == "p" else 0), int(tm.group(2) or 0)) if tm else (22, 30)
+        beach = "beach" in (g("data-liv-venue-name") + g("data-liv-venue-key")).lower()
+        e = {"t": name[:110], "v": "LIV Beach" if beach else "LIV Las Vegas", "d": date, "tm": pp._clock(hh, mi) if tm else "",
+             "ts": pp.lv_ts(y, mo, d, hh, mi) + (86400 if tm and hh < 6 else 0), "ty": "pool" if beach else "club",
+             "gr": "dayclub" if beach else "nightclub", "u": urllib.parse.urljoin(base, g("href")), "src": "LIV Las Vegas", "fb": 1}
+        out.append(e)
+    STATS["LIV Las Vegas"] = len(out)
+    return out
+
+
 def _faq(ld, rx):
     for q in ld:
         if re.search(rx, q.get("name") or "", re.I):
@@ -1063,6 +1091,16 @@ NEWS_FEEDS = [
     ("Las Vegas Weekly", "https://lasvegasweekly.com/feeds/headlines/nightlife/", True),
     ("Las Vegas Weekly", "https://lasvegasweekly.com/feeds/headlines/news/", True),
     ("VegasInc", "https://vegasinc.lasvegassun.com/feeds/headlines/all/", True),         # resort business, fireworks, openings
+    # Audit #001, 18 Dec 2026: the rest of the desk's list of local sites, each checked to answer with stories from this week
+    # (dormant ones were left out: Access Vegas, iFun Vegas, Vegas Primer, Shane Loves Vegas, Vegas Girl, 360 News, Las Vegas
+    # Casino News, Las Vegas Nightclubs; no feed at all: Las Vegas Advisor, Las Vegas Magazine, Vegas Magazine, Las Vegas Locally,
+    # vegaslocal.com and World Casino Directory, which come in through the Google News site searches above)
+    ("Neon (Review-Journal)", "https://neon.reviewjournal.com/feed/", True),            # shows, nightlife, dining
+    ("Desert Companion", "https://knpr.org/desert-companion.rss", False),                # KNPR's arts and food magazine
+    ("Spotlight Vegas", "https://spotlight.vegas/feed/", True),
+    ("CDC Gaming", "https://cdcgaming.com/feed/", False),                                  # casino business (Vegas stories only)
+    ("New Game Network", "https://newgamenetwork.com/feed/", False),
+    ("The LINQ Promenade", "https://linqpromenade.com/events/feed/", True),              # its restaurants' holiday menus and specials
 ]
 SPANISH = set("un una en el los del para con que por inaugura celebra anuncia nuevo nueva est\u00e1 m\u00e1s a\u00f1o".split())
 
@@ -1523,6 +1561,7 @@ def main():
     tmev, tm_onsale = safe("Ticketmaster", ticketmaster_vegas, ([], []))
     v4l = safe("Vegas4Locals", v4l_calendar, [])
     vlv = safe("Visit Las Vegas", visit_lv, [])
+    liv = safe("LIV Las Vegas", liv_calendar, [])
 
     def last_good(src, got, name):
         """A source that fails this run keeps its listings from the last build for the dates it could not read: the
@@ -1539,6 +1578,7 @@ def main():
     fbev = last_good("Fontainebleau Las Vegas", fbev, "Fontainebleau calendar")
     v4l = last_good("Vegas4Locals", v4l, "Vegas4Locals")
     vlv = last_good("Visit Las Vegas", vlv, "Visit Las Vegas")
+    liv = last_good("LIV Las Vegas", liv, "LIV Las Vegas")
     vc = safe("Vegas.com", lambda: vegascom(load_json("vegascom.json", {})), None)
     vcev = safe("Vegas.com performances", lambda: vc_events(vc), []) if vc else []
     log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d, Vegas4Locals %d, Vegas.com %d, Visit Las Vegas %d"
@@ -1547,7 +1587,7 @@ def main():
     pp_list = [e for e in vg + cur + fests if e.get("region", "vegas") == "vegas"]
     safe("ticket marks", lambda: pp.lv_ticket_marks(pp_list), None)
     work_skip = re.compile(r"\bmidget|\bavn\b|adult film|\bporn|\bxxx\b|strip club|gentlem[ae]n'?s club", re.I)
-    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev + vlv if not work_skip.search(e.get("t") or "")])
+    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev + vlv + liv if not work_skip.search(e.get("t") or "")])
     events = [e for e in events if max(e["ts"], e.get("end", 0)) >= NOW - 43200
               and e["ts"] <= NOW + HORIZON_DAYS * 86400]
 
