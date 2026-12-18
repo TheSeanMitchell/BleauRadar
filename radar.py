@@ -892,6 +892,75 @@ def fremont_calendar():
     return out
 
 
+VL_SKIP = re.compile(r"happy hour|\bspecials?\b|\bdeals?\b|all[- ]you[- ]can|bottomless|\bbrunch every|every (day|night|week)|"
+                     r"weekly|daily|nightly|saturdays\b|sundays\b|mondays\b|tuesdays\b|wednesdays\b|thursdays\b|fridays\b|"
+                     r"\bmenu\b|tasting menu|cocktails? (menu|program)|\bpop-?up bar\b|for beginners|lecture|calligraphy|"
+                     r"\bclass\b|paint and sip|sip and paint", re.I)
+VL_CAT = {"sports": ("sports", "sports"), "concerts": ("concert", "concert"), "food & drink": ("festival", "festival"),
+          "nightlife": ("club", "nightclub"), "conventions": ("festival", "festival"), "around town": ("festival", "festival"),
+          "shows & entertainment": ("theater", "theater")}
+
+
+def vegaslocal_events():
+    """vegaslocal.com's events feed (major update, 18 Dec 2026): local concerts, games, holiday nights and food events with
+    the venue and a one-line description. Only dated events: open-ended promotions and weekly specials are left out."""
+    out, seen = [], set()
+    today = lv_today()
+    for page in range(1, 16):
+        try:
+            j = json.loads(fetch("https://vegaslocal.com/wp-json/bighead-mobile/v1/events?page=%d" % page, accept="application/json"))
+        except Exception as e:
+            if page == 1:
+                raise
+            break
+        for it in j.get("items") or []:
+            t = htmllib.unescape(it.get("title") or "").strip()
+            v = htmllib.unescape(it.get("venue") or "").strip()
+            u = clean_url(it.get("canonicalUrl") or "")
+            st, en = it.get("startAt") or "", it.get("endAt") or ""
+            m = re.match(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)", st)
+            if not t or not v or not u or u in seen or not m:
+                continue
+            seen.add(u)
+            cat = it.get("category") or ""
+            if V4L_SKIP.search(t) or VL_SKIP.search(t) or EB_SKIP.search(t):
+                continue
+            y, mo, d, hh, mi = map(int, m.groups())
+            if st[:10] < today:
+                continue                     # an open-ended run that began earlier has no date to list
+            allday = (hh, mi) == (0, 0)
+            e = {"t": v4l_title(t, v)[:110], "v": v[:80], "d": st[:10], "tm": "" if allday else pp._clock(hh, mi),
+                 "ts": pp.lv_ts(y, mo, d, 19 if allday else hh, 0 if allday else mi), "ty": "festival", "gr": "festival",
+                 "u": u, "src": "Vegas Local"}
+            m2 = re.match(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)", en)
+            if m2 and it.get("endKnown") and en[:10] > st[:10]:
+                if (datetime.strptime(en[:10], "%Y-%m-%d") - datetime(y, mo, d)).days > 10:
+                    continue                 # a run longer than ten days is a standing promotion, not an event
+                e["end"] = pp.lv_ts(*map(int, m2.groups()))
+            if cat.lower() in VL_CAT:
+                e["ty"], e["gr"] = VL_CAT[cat.lower()]
+            else:
+                for rx, ty, gr in V4L_KIND:
+                    if re.search(rx, cat + " " + t, re.I):
+                        e["ty"], e["gr"] = ty, gr
+                        break
+            if re.search(r"comedy|comedian|stand-?up", t, re.I):
+                e["ty"], e["gr"] = "theater", "comedy"
+            if re.search(r"golden knights|raiders|\baces\b|silver knights|aviators|lights fc|\bvs\.? ", t, re.I):
+                e["ty"], e["gr"] = "sports", "sports"
+            desc = clean_desc(it.get("excerpt") or "")
+            if desc:
+                e["desc"] = desc
+            if cat:
+                e["cat"] = cat[:40]
+            out.append(e)
+        if page >= int(j.get("pages") or 1):
+            break
+        time.sleep(0.4)
+    STATS["Vegas Local"] = len(out)
+    return out
+
+
 EB_CATS = ["music", "performing-arts", "nightlife", "holiday", "food-and-drink"]   # an event under two pages keeps the first
 EB_KIND = {"music": ("concert", "concert"), "performing-arts": ("theater", "theater"), "nightlife": ("club", "nightclub"),
            "holiday": ("festival", "festival"), "food-and-drink": ("festival", "festival")}
@@ -1221,7 +1290,7 @@ def from_pp(e):
     return o
 
 
-SRC_RANK = {"Fontainebleau Las Vegas": 0, "LIV Las Vegas": 0.5, "Club calendar (official)": 0.6, "Drai's (official)": 0.6, "Concerts.Vegas": 2, "Ticketmaster": 3, "Vegas4Locals": 4, "Eventbrite": 4.5, "Vegas.com": 5}
+SRC_RANK = {"Fontainebleau Las Vegas": 0, "LIV Las Vegas": 0.5, "Club calendar (official)": 0.6, "Drai's (official)": 0.6, "Concerts.Vegas": 2, "Ticketmaster": 3, "Vegas4Locals": 4, "Eventbrite": 4.5, "Vegas Local": 4.6, "Vegas.com": 5}
 
 
 def _absorb(base, other):
@@ -1889,6 +1958,7 @@ def main():
     drais = safe("Drai's", drais_calendar, [])
     ebv = safe("Eventbrite", eventbrite_vegas, [])
     fse = safe("Fremont Street Experience", fremont_calendar, [])
+    vle = safe("Vegas Local", vegaslocal_events, [])
 
     def last_good(src, got, name):
         """A source that fails this run keeps its listings from the last build for the dates it could not read: the
@@ -1910,6 +1980,7 @@ def main():
     drais = last_good("Drai's (official)", drais, "Drai's")
     ebv = last_good("Eventbrite", ebv, "Eventbrite")
     fse = last_good("Fremont Street Experience", fse, "Fremont Street Experience")
+    vle = last_good("Vegas Local", vle, "Vegas Local")
     vc = safe("Vegas.com", lambda: vegascom(load_json("vegascom.json", {})), None)
     vcev = safe("Vegas.com performances", lambda: vc_events(vc), []) if vc else []
     log("  sources: Party Portal %d, curated %d, festivals %d, Fontainebleau %d, Ticketmaster %d, Vegas4Locals %d, Vegas.com %d, Visit Las Vegas %d"
@@ -1918,7 +1989,7 @@ def main():
     pp_list = [e for e in vg + cur + fests if e.get("region", "vegas") == "vegas"]
     safe("ticket marks", lambda: pp.lv_ticket_marks(pp_list), None)
     work_skip = re.compile(r"\bmidget|\bavn\b|adult film|\bporn|\bxxx\b|strip club|gentlem[ae]n'?s club", re.I)
-    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev + vlv + liv + clubs + drais + ebv + fse if not work_skip.search(e.get("t") or "")])
+    events = merge([e for e in [from_pp(x) for x in pp_list] + fbev + tmev + v4l + vcev + vlv + liv + clubs + drais + ebv + fse + vle if not work_skip.search(e.get("t") or "")])
     events = [e for e in events if max(e["ts"], e.get("end", 0)) >= NOW - 43200
               and e["ts"] <= NOW + HORIZON_DAYS * 86400]
 
