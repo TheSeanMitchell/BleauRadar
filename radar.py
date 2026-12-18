@@ -119,6 +119,91 @@ def _offer_low(offers):
     return int(round(low)) if low else 0
 
 
+CLUB_SKIP_RX = re.compile(r"female|ladies|women|\btable\b|bottle|booth|cabana|bungalow|daybed|sofa|minimum|reservation", re.I)
+
+
+def _page_offers(url):
+    """Every schema.org offer on one listing's own page (Eventbrite, LIV and Drai's nights all carry them)."""
+    h = _uv_get(url)
+    out = []
+
+    def walk(x):
+        if isinstance(x, dict):
+            o = x.get("offers")
+            if o:
+                out.extend(o if isinstance(o, list) else [o])
+            for k, v in x.items():
+                if k != "offers":
+                    walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    for b in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', h, re.S):
+        try:
+            walk(json.loads(b))
+        except ValueError:
+            continue
+    return [o for o in out if isinstance(o, dict)]
+
+
+def _club_low(offers):
+    """A club night's "from" price: general admission for everyone - the women's price and tables or bottles never set it
+    (LIV, 18 Dec 2026: women $27, men $38, tables $750 -> from $38)."""
+    keep = [o for o in offers if not CLUB_SKIP_RX.search(str(o.get("name") or "") + " " + str(o.get("category") or ""))]
+    low = _offer_low(keep) or _offer_low([o for o in offers if not re.search(r"\btable\b|bottle|booth|cabana|bungalow|minimum",
+                                                                           str(o.get("name") or ""), re.I)])
+    return low if low and low < 300 else 0
+
+
+def _all_free(offers):
+    vals = []
+    for o in offers:
+        for k in ("price", "lowPrice", "highPrice"):
+            try:
+                vals.append(float(str(o.get(k)).replace("$", "")))
+            except (TypeError, ValueError):
+                pass
+    return bool(vals) and max(vals) == 0
+
+
+def _prior_prices(src):
+    """Last build's prices for one source, so a night whose page could not be read this run keeps its price."""
+    return {e.get("u"): (e.get("lp"), e.get("lps"), e.get("free")) for e in (load_json("events.json", {}).get("events") or [])
+            if e.get("src") == src and (e.get("lp") or e.get("free"))}
+
+
+def price_nights(evs, src, label, days=60, club=False, workers=4):
+    """Each night's own page -> its lowest real price (lp, lps = label), or free when every ticket is $0."""
+    prior = _prior_prices(src)
+    todo = [e for e in evs if e.get("u") and e["ts"] <= NOW + days * 86400]
+
+    def one(e):
+        try:
+            offers = _page_offers(e["u"])
+        except Exception:
+            return e, None
+        return e, offers
+    got = 0
+    with ThreadPoolExecutor(workers) as ex:
+        for e, offers in ex.map(one, todo):
+            if offers:
+                low = _club_low(offers) if club else _offer_low(offers)
+                if low:
+                    e["lp"], e["lps"] = low, label
+                    got += 1
+                elif _all_free(offers):
+                    e["free"] = 1
+                    got += 1
+            elif e["u"] in prior:
+                lp, lps, fr = prior[e["u"]]
+                if lp:
+                    e["lp"], e["lps"] = lp, lps
+                if fr:
+                    e["free"] = 1
+    STATS[label + " prices"] = "%d of %d nights in the next %d days" % (got, len(todo), days)
+    return evs
+
+
 def _drop_addons(prices):
     """One show's prices across its dates: one under a third of the middle price is an add-on a resale site listed as
     its cheapest item (a parking pass, an upgrade), not a seat."""
@@ -670,7 +755,7 @@ def liv_calendar():
              "gr": "dayclub" if beach else "nightclub", "u": urllib.parse.urljoin(base, g("href")), "src": "LIV Las Vegas", "fb": 1}
         out.append(e)
     STATS["LIV Las Vegas"] = len(out)
-    return out
+    return price_nights(out, "LIV Las Vegas", "LIV Las Vegas", club=True)
 
 
 # The clubs' own booking calendars (Audit #001 major update, 18 Dec 2026): TAO Group and Zouk Group sell every night
@@ -875,7 +960,7 @@ def eventbrite_vegas():
         out += keep
         STATS["Eventbrite (kept from the last build)"] = "%d (%s refused: %s)" % (len(keep), ", ".join(failed), last)
     STATS["Eventbrite"] = len(out)
-    return out
+    return price_nights(out, "Eventbrite", "Eventbrite", days=60)
 
 
 def drais_calendar():
@@ -905,7 +990,7 @@ def drais_calendar():
                     "gr": "dayclub" if beach else "nightclub", "u": htmllib.unescape(url.group(1)) if url else "https://www.draisgroup.com/events/",
                     "src": "Drai's (official)"})
     STATS["Drai's"] = len(out)
-    return out
+    return price_nights(out, "Drai's (official)", "Drai's", days=45, club=True)
 
 
 def _faq(ld, rx):
@@ -1989,9 +2074,32 @@ def seed_liv():
             continue
         evs = [e for e in evs if e.get("src") != src] + got
         print(src, "nights written:", len(got))
+    evs = prune_dead(evs)
     d["events"] = sorted(evs, key=lambda e: (e.get("ts") or 0, e["t"]))
     d["count"] = len(d["events"])
     write_json("events.json", d, lines_key="events")
+
+
+def prune_dead(evs):
+    """Desk read: a listing kept from an older read whose only page now answers 404/410 (the site took it down, 18 Dec 2026:
+    about 1 in 20 Visit Las Vegas pages) is dropped, so no button leads to a missing page."""
+    cand = [e for e in evs if e.get("src") in ("Visit Las Vegas", "Eventbrite", "Vegas4Locals") and not e.get("also") and e.get("u")]
+
+    def dead(e):
+        try:
+            urllib.request.urlopen(urllib.request.Request(e["u"], headers={"User-Agent": UA}), timeout=20).read(2000)
+            return False
+        except urllib.error.HTTPError as x:
+            return x.code in (404, 410)
+        except Exception:
+            return False
+    with ThreadPoolExecutor(6) as ex:
+        gone = [e for e, d_ in zip(cand, ex.map(dead, cand)) if d_]
+    ids = set(id(e) for e in gone)
+    for e in gone:
+        print("  dropped (page gone):", e["src"], e["d"], e["t"][:60])
+    print("dead-link check: %d pages read, %d gone" % (len(cand), len(gone)))
+    return [e for e in evs if id(e) not in ids]
 
 
 if __name__ == "__main__":
