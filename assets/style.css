@@ -417,6 +417,7 @@ table.gt { border-collapse: collapse; width: 100%; min-width: 1080px; font-size:
 .m-dates li.inr { background: #FFFAEE; }
 .m-dates li.focus { box-shadow: inset 3px 0 0 var(--gold); }
 .m-dates .md { font-weight: 800; color: var(--navy); }
+.m-dates .mpr { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
 .m-dates .ic.add { margin-left: 0; width: 28px; height: 28px; }
 .m-risk ul { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--ink-2); }
 .m-risk li { margin: 2px 0; }
