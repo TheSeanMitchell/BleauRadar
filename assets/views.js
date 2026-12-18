@@ -430,6 +430,8 @@
       if (dm[1] === 'daily') days.push(0, 1, 2, 3, 4, 5, 6);
       else { const a = D3.indexOf(dm[2]), b = dm[3] ? D3.indexOf(dm[3]) : a; for (let i = a; ; i = (i + 1) % 7) { days.push(i); if (i === b) break; } }
       const rest = seg.slice(dm[0].length);
+      // "Tue–Sun 24 hours": those days are open around the clock
+      if (/^\s*(?:open\s+)?24 hours/.test(rest)) { days.forEach(d => spans.push([d, 0, 1440])); continue; }
       const tm = rest.match(/(\d{1,2}(?::\d\d)?\s*(?:am|pm)?|noon)\s*-\s*(\d{1,2}(?::\d\d)?\s*(?:am|pm)?|noon|midnight|late)/);
       let o = null, c = null;
       if (tm) {
