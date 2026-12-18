@@ -1793,7 +1793,12 @@ def main():
         n_new = sum(1 for e in events if e.get("src") == "Concerts.Vegas")
         if len(old) >= 500 and n_new < 0.6 * len(old):
             have = set((norm(e["t"])[:40], e["d"], e.get("tm", "")) for e in events)
-            add = [e for e in old if (norm(e["t"])[:40], e["d"], e.get("tm", "")) not in have]
+            day = {}
+            for e in events:
+                day.setdefault(e["d"], []).append(e)
+            # the same show that day under another source (a club's own listing with no door time, 18 Dec 2026) is not re-added
+            add = [e for e in old if (norm(e["t"])[:40], e["d"], e.get("tm", "")) not in have
+                   and not any(same_show(x, e) for x in day.get(e["d"], []))]
             events.extend(add)
             events.sort(key=lambda e: (e.get("ts") or 0, e["t"]))
             STATS["kept from the last good Concerts.Vegas read"] = len(add)
