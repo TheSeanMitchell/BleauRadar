@@ -780,3 +780,10 @@ body.rs-open .to-top { display: none; }
 
 /* news stories in the search dropdown open the story */
 .qr.qn { display: block; text-decoration: none; }
+
+/* a bar or club window: what is on stage there */
+.onstage ul { list-style: none; margin: 0; padding: 0; }
+.onstage li { padding: 7px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.onstage li:hover { background: var(--bg); }
+.onstage li b { color: var(--navy); margin-right: 6px; }
+.onstage li.more { cursor: default; color: var(--muted, #5F6878); font-style: italic; }

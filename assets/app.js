@@ -197,7 +197,7 @@
       sub: [BR.ACAT[a.cat], a.h && a.h !== a.n ? a.h : '', a.area].filter(Boolean).join(' · '),
       hs: WORDS([a.n, BR.ACAT[a.cat], (a.tags || []).join(' '), a.area === 'Downtown' ? 'downtown' : ''].join(' ')),
       hay: WORDS([a.n, a.h, a.area, BR.ACAT[a.cat], (a.tags || []).join(' '), a.note, a.d, /free/i.test(a.price || '') ? 'free' : '', a.price === '$' ? 'budget' : '', walk(BR.placeProp(a))].join(' ')) }));
-    ((BR.D.dining && BR.D.dining.items) || []).forEach(r => idx.push({ type: 'Dining & bars', ref: 'r:' + r.id, t: r.n, fb: !!r.fb, top: !!r.top, g: r.g, x: r,
+    ((BR.D.dining && BR.D.dining.items) || []).forEach(r => idx.push({ type: /^(night|day)club$/.test(r.kind) ? 'Nightclubs & dayclubs' : 'Dining & bars', ref: 'r:' + r.id, t: r.n, fb: !!r.fb, top: !!r.top, g: r.g, x: r,
       sub: [(r.cuisine || []).join(', '), r.h && r.h !== r.n ? r.h : r.area, r.price].filter(Boolean).join(' · '),
       hs: WORDS([r.n, (r.cuisine || []).join(' '), (r.tags || []).join(' '), (r.known || []).join(' '), (r.meal || []).map(m => BR.MEAL[m] || m).join(' '), BR.KIND[r.kind], r.area === 'Downtown' ? 'downtown' : ''].join(' ')),
       hay: WORDS([r.n, r.h, r.area, (r.cuisine || []).join(' '), (r.tags || []).join(' '), (r.known || []).join(' '), r.chef, (r.meal || []).map(m => BR.MEAL[m] || m).join(' '),
@@ -307,7 +307,7 @@
     const qq = dq ? q.trim() : res.fixed || q.trim();
     let html = (res.fixed ? '<div class="qfix">Nothing for “' + esc(q.trim()) + '”: showing <b>' + esc(res.fixed) + '</b></div>' : '') +
       (res.length ? '<button type="button" class="qall" data-find="' + esc(qq) + '">' + BR.icon('search') + 'Show all ' + res.length + ' results for “' + esc(qq) + '”<span>Enter</span></button>' : '') + '';
-    ['Shows & events', 'Attractions & activities', 'Dining & bars'].forEach(g => {
+    ['Shows & events', 'Attractions & activities', 'Dining & bars', 'Nightclubs & dayclubs'].forEach(g => {
       let r = res.filter(x => x.type === g); if (!r.length) return;
       if (g === 'Shows & events') r = r.filter(inStay).concat(r.filter(x => !inStay(x)));
       html += '<div class="qg"><div class="qg-h">' + g + ' <span>' + r.length + '</span></div>' + r.slice(0, 8).map(x => '<button type="button" class="qr' + (x.fb ? ' fb' : x.top ? ' top' : '') +
@@ -369,15 +369,15 @@
     });
     later.sort((a, b) => BR.byTime(a.occ[0], b.occ[0]));
     const attr = res.filter(x => x.type === 'Attractions & activities').map(x => x.x);
-    const din = res.filter(x => x.type === 'Dining & bars').map(x => x.x);
+    const din = res.filter(x => x.type === 'Dining & bars').map(x => x.x), club = res.filter(x => x.type === 'Nightclubs & dayclubs').map(x => x.x);   // clubs never sit with the food
     if (res.fixed) label = res.fixed;
     if (dq) label = (res.fixed || dq.rest) + ' ' + dq.word;
-    const nShown = now.length + later.length + guideOnly.length + attr.length + din.length, inTxt = dq ? (dq.tom ? 'Tomorrow' : 'Tonight') : 'In their dates';
+    const nShown = now.length + later.length + guideOnly.length + attr.length + din.length + club.length, inTxt = dq ? (dq.tom ? 'Tomorrow' : 'Tonight') : 'In their dates';
     if (!guest && res.length) BR.remember(label);
-    BR.lastFind = { label: guest ? 'Good for ' + label : label, now, later, attr, din,
-      order: ['S', 'A', 'D'].map(t => [res.findIndex(r => r.type[0] === t), t]).sort((a, b) => (a[0] < 0 ? 1e9 : a[0]) - (b[0] < 0 ? 1e9 : b[0])).map(x => x[1]) };
+    BR.lastFind = { label: guest ? 'Good for ' + label : label, now, later, attr, din, club,
+      order: ['S', 'A', 'D', 'N'].map(t => [res.findIndex(r => r.type[0] === t), t]).sort((a, b) => (a[0] < 0 ? 1e9 : a[0]) - (b[0] < 0 ? 1e9 : b[0])).map(x => x[1]) };
     const sec = (id, title, n) => n ? '<div class="rs-sec" id="rs-' + id + '"><div class="rs-sh"><h3>' + title + '</h3><span class="count">' + n + '</span></div><div class="grid" id="rs-g-' + id + '"></div></div>' : '';
-    const jump = [['now', inTxt, now.length], ['later', 'Later dates', later.length + guideOnly.length], ['attr', 'Things to do', attr.length], ['din', 'Dining & bars', din.length]]
+    const jump = [['now', inTxt, now.length], ['later', 'Later dates', later.length + guideOnly.length], ['attr', 'Things to do', attr.length], ['din', 'Dining & bars', din.length], ['club', 'Nightclubs & dayclubs', club.length]]
       .filter(j => j[2]).map(j => '<button type="button" class="chip" data-rs="' + j[0] + '">' + j[1] + '<span class="n">' + j[2] + '</span></button>').join('');
     $('#results-body').innerHTML = BR.rsHead(guest ? 'Good for' : 'Everything for', '“' + esc(label) + '”', (res.fixed ? 'Nothing for “' + esc(q) + '”, so this is “' + esc(res.fixed) + '” · ' : '') +
       nShown + ' matches · ' + (dq ? 'shows on ' + esc(BR.fmtDay(dq.d)) + ' only' : 'shows sorted with the guest’s dates first (' + esc(BR.rangeLabel()) + ')') + ' · tap any card for details, tickets and menus') +
@@ -385,7 +385,7 @@
       (nShown ? '' : BR.empty('Nothing found for “' + esc(label) + '”. Try one word a guest would use: steak, brunch, burlesque, kids, rooftop, museum, pool, golf…')) +
       // the group holding the best match comes first: restaurants for "steak", shows for "burlesque", things to do for "museum"
       [['S', sec('now', dq ? 'Shows &amp; events ' + dq.word + ' · ' + esc(BR.fmtDay(dq.d)) : 'Shows &amp; events in their dates · ' + esc(BR.rangeLabel()), now.length) + sec('later', 'Shows &amp; events on later dates', later.length + guideOnly.length)],
-       ['A', sec('attr', 'Things to do', attr.length)], ['D', sec('din', 'Dining, bars &amp; clubs', din.length)]]
+       ['A', sec('attr', 'Things to do', attr.length)], ['D', sec('din', 'Dining &amp; bars', din.length)], ['N', sec('club', 'Nightclubs &amp; dayclubs · 21+', club.length)]]
         .map(x => [res.findIndex(r => r.type[0] === x[0]), x[1]]).sort((a, b) => (a[0] < 0 ? 1e9 : a[0]) - (b[0] < 0 ? 1e9 : b[0])).map(x => x[1]).join('');
     if (now.length) BR.lazyGrid($('#rs-g-now'), now, BR.showCard);
     if (later.length || guideOnly.length) {
@@ -395,6 +395,7 @@
     }
     if (attr.length) BR.lazyGrid($('#rs-g-attr'), attr, a => BR.attrCard(a, F.from));
     if (din.length) BR.lazyGrid($('#rs-g-din'), din, BR.dinCard);
+    if (club.length) BR.lazyGrid($('#rs-g-club'), club, BR.dinCard);
     const sh = $('#results'); sh.hidden = false; sh.scrollTop = 0; document.body.classList.add('rs-open');
   };
   BR.closeResults = () => { const sh = $('#results'); if (sh && !sh.hidden) { sh.hidden = true; document.body.classList.remove('rs-open'); return true; } return false; };

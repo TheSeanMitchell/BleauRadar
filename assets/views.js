@@ -256,7 +256,7 @@
   const menuBtn = r => /restaurant|cafe|foodhall/.test(r.kind) || (r.kind === 'bar' && r.menu) ? ext(BR.menuHref(r), 'Menu', 'btn ghost menu', r.menu ? 'Open the menu' : 'Find the menu') : '';
 
   const KIND = { restaurant: 'Restaurant', bar: 'Bar & Lounge', cafe: 'Café & Coffee', foodhall: 'Food Hall', nightclub: 'Nightclub', dayclub: 'Dayclub' };
-  const KINDS = [['restaurant', 'Restaurants'], ['bar', 'Bars & Lounges'], ['cafe', 'Cafés & Coffee'], ['foodhall', 'Food Hall & Quick Bites'], ['club', 'Nightclubs & Dayclubs']];
+  const KINDS = [['restaurant', 'Restaurants'], ['bar', 'Bars & Lounges'], ['cafe', 'Cafés & Coffee'], ['foodhall', 'Food Hall & Quick Bites']];   // nightclubs and dayclubs live under Adults Only, never with the food
   const MEAL = { breakfast: 'Breakfast', brunch: 'Brunch', lunch: 'Lunch', dinner: 'Dinner', late: 'Late night', '24h': '24 hours' };
   const MEALS = [['breakfast', 'Breakfast'], ['brunch', 'Brunch'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['late', 'Late night']];
   const has = (r, t) => (r.tags || []).some(x => x.toLowerCase().replace(/\s+/g, '-') === t);
@@ -280,6 +280,10 @@
     ['budget', 'Budget-friendly', r => (r.g || []).includes('budget') || r.price === '$'],
   ];
   const kindOf = k => (k === 'nightclub' || k === 'dayclub') ? 'club' : k;
+  // one name for a room however a listing spells it: "LIV Nightclub" = "LIV Las Vegas", "Azul Bar" = "Azul"
+  const vkey = s => BR.fold(s).replace(/^the\s+/, '').replace(/[’'"]/g, '').replace(/\s+(bar|lounge|nightclub|dayclub|night club|restaurant|las vegas|lv)$/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  BR.placeFor = o => o && o.v ? ((BR.D.dining && BR.D.dining.items) || []).find(r => !!r.fb === !!o.fb && vkey(r.n) === vkey(o.v)) : null;
+  BR.onStageAt = r => (BR.occ || []).filter(o => o.d >= BR.today() && !!o.fb === !!r.fb && vkey(o.v) === vkey(r.n)).sort(BR.byTime);
   BR.resParams = () => ({ d: BR.din.date || BR.F.sel || BR.F.from, tm: BR.din.time || BR.settings.time || '19:00', p: BR.din.party || BR.settings.party || 2 });
   function reserveBtn(r) {
     const { d, tm, p } = BR.resParams();
@@ -610,11 +614,15 @@
     }
     const shows = BR.groups(BR.cur.filter(o => o.cat === 'adult')).sort(BR.groupSort);
     const night = BR.groups(BR.cur.filter(o => o.cat === 'nightlife' || o.cat === 'dayclub')).sort(BR.groupSort);
+    const clubs = ((BR.D.dining && BR.D.dining.items) || []).filter(r => /^(night|day)club$/.test(r.kind))
+      .sort((a, b) => (!!b.fb - !!a.fb) || ((a.kind === 'dayclub') - (b.kind === 'dayclub')) || a.n.localeCompare(b.n));
     el.innerHTML = '<div class="adult-block"><h3>Burlesque, revues &amp; adult shows <span class="count">' + shows.length + '</span></h3><div class="grid" id="adult-shows"></div></div>' +
-      '<div class="adult-block"><h3>21+ nightclubs, lounges &amp; dayclubs <span class="count">' + night.length + '</span></h3><div class="grid" id="adult-night"></div></div>';
+      '<div class="adult-block"><h3>21+ club nights &amp; pool parties <span class="count">' + night.length + '</span></h3><div class="grid" id="adult-night"></div></div>' +
+      '<div class="adult-block"><h3>Nightclub &amp; dayclub venues · hours, tables &amp; guest list <span class="count">' + clubs.length + '</span></h3><div class="grid" id="adult-clubs"></div></div>';
     lazyGrid($('#adult-shows'), shows, BR.showCard, 'No adult shows in these dates with the current filters.');
     lazyGrid($('#adult-night'), night, BR.showCard, 'No club nights in these dates with the current filters.');
-    $('#adult-sub').textContent = shows.length + ' adult shows and ' + night.length + ' club nights · ' + BR.rangeLabel() + ' · valid ID required, 18+ or 21+ as marked';
+    lazyGrid($('#adult-clubs'), clubs, BR.dinCard, 'No club venues listed.');
+    $('#adult-sub').textContent = shows.length + ' adult shows, ' + night.length + ' club nights and ' + clubs.length + ' club venues · ' + BR.rangeLabel() + ' · valid ID required, 18+ or 21+ as marked';
   };
   BR.renderAttr = function () {
     const A = (BR.D.attractions && BR.D.attractions.items) || [], F = BR.F, counts = {};
@@ -646,7 +654,7 @@
     if ($('#din-date') && document.activeElement !== $('#din-date')) $('#din-date').value = d;
     if ($('#din-time') && document.activeElement !== $('#din-time')) $('#din-time').value = tm;
     if ($('#din-party') && document.activeElement !== $('#din-party')) $('#din-party').value = p;
-    const list = R.filter(r => BR.passPlace(r, F) && (!DF.meal || (r.meal || []).includes(DF.meal) || (r.meal || []).includes('24h')) &&
+    const list = R.filter(r => !/^(night|day)club$/.test(r.kind) && BR.passPlace(r, F) && (!DF.meal || (r.meal || []).includes(DF.meal) || (r.meal || []).includes('24h')) &&
       (!DF.kind || kindOf(r.kind) === DF.kind) && (!DF.cuisine || (r.cuisine || []).includes(DF.cuisine)) && (!sp || sp[2](r)));
     const order = (a, b) => (!!b.top - !!a.top) || a.n.localeCompare(b.n);
     const fb = list.filter(r => r.fb).sort(order), rest = list.filter(r => !r.fb);
@@ -659,7 +667,7 @@
         '</span></div><div class="grid">' + g.map(BR.dinCard).join('') + '</div></div>';
     });
     $('#din-body').innerHTML = html || empty('No restaurants or bars match these filters.');
-    $('#din-sub').textContent = list.length + ' restaurants, bars & lounges · Fontainebleau first · booking links set for ' + BR.fmtDay(d) + ' at ' + BR.to12(tm) + ', party of ' + p;
+    $('#din-sub').textContent = list.length + ' restaurants, bars & lounges · Fontainebleau first · booking links set for ' + BR.fmtDay(d) + ' at ' + BR.to12(tm) + ', party of ' + p + ' · nightclubs & dayclubs are under Adults Only';
   };
 
   /* ---------- every resort and venue, with what is on there ---------- */
@@ -866,7 +874,9 @@
       '<div class="m-sec m-links"><h5>Tickets &amp; links</h5>' + (links || ext(BR.lookHref(ref.t, ref.prop || ref.v), 'Look it up', 'btn ghost', 'Search for this listing by its exact name and place')) +
       ytBtn(BR.ytFor(ref)) +
       mapDir(ref.v || ref.t, evWhere(ref), ref.fb, BR.walkable(ref.prop)) + '</div>' + BR.shareBox(focusId ? 'o:' + focusId : 'k:' + key) +
-      '<div class="m-sec"><h5>Where</h5><p>' + esc(where) + '</p></div>' +
+      '<div class="m-sec"><h5>Where</h5><p>' + esc(where) + '</p>' + (pl => pl ? '<p class="fine">' + (pl.kind === 'bar' ? 'Before and after the show it is a bar: ' : pl.kind === 'restaurant' ? 'It is also a restaurant: ' :
+        'The club itself: ') + '<button type="button" class="link-btn" data-open="r:' + esc(pl.id) + '">' + esc(pl.n) + ((pl.cuisine || []).length ? ' · ' + esc(pl.cuisine.slice(0, 2).join(', ')) : '') +
+        '</button></p>' : '')(BR.placeFor(ref)) + '</div>' +
       (ref.aka && ref.aka.length ? '<p class="fine">Also listed as ' + esc(ref.aka.join(' · ')) + '</p>' : '') +
       '<p class="fine">Source: ' + esc((ref.srcs || [ref.src || 'Desk show guide']).filter(Boolean).join(' · ')) + '</p></div></div>');
   };
@@ -898,6 +908,9 @@
       '<div class="m-sec"><h5>Cuisine · meals · price</h5><div class="gchips">' + (r.cuisine || []).map(c => fchip(c.toLowerCase(), c)).join('') +
       (r.meal || []).map(m => fchip((MEAL[m] || m).toLowerCase(), MEAL[m] || m)).join('') + (r.price ? '<span>' + esc(r.price) + '</span>' : '') + '</div></div>' +
       (r.note ? '<div class="m-sec"><h5>Concierge note</h5><p>' + esc(r.note) + '</p></div>' : '') +
+      (st => st.length ? '<div class="m-sec onstage"><h5>' + (/^(night|day)club$/.test(r.kind) ? 'Who is playing here' : 'On stage here') + ' <span class="count">' + st.length + '</span></h5><ul>' +
+        st.slice(0, 8).map(o => '<li data-open="o:' + esc(o.id) + '" tabindex="0"><b>' + esc(BR.fmtDay(o.d) + (o.tm ? ' · ' + o.tm : '')) + '</b> ' + esc(o.t) + '</li>').join('') +
+        (st.length > 8 ? '<li class="more">+ ' + (st.length - 8) + ' more dates in the calendar</li>' : '') + '</ul></div>' : '')(BR.onStageAt(r)) +
       guestBlock(r.g, r.tags, [].concat(r.area === 'Downtown' ? ['downtown'] : [], BR.walkable(BR.placeProp(r)) && !r.fb ? ['walk from Fontainebleau'] : [])) + '</div>' +
       '<div class="m-side"><div class="m-sec m-links"><h5>Reserve &amp; links</h5>' + reserveBtn(r) + menuBtn(r) + (r.u ? ext(safeUrl(r.u), 'Official site', 'btn ghost') : '') +
       mapDir(r.n, where, r.fb, BR.walkable(BR.placeProp(r))) + '<button type="button" class="btn gold" data-act="add" data-ref="r:' + esc(r.id) + '">' + icon('plus') + 'Add to itinerary</button></div>' + BR.shareBox('r:' + r.id) +

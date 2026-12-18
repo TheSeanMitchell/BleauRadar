@@ -59,7 +59,7 @@
   BR.tonight = function () {
     if (!$('#modal').hidden) BR.closeModal();
     const T = tonightSet(), row = x => BR.evRow(x.o).replace('<div class="r-time">', '<div class="r-time"><span class="soon">' + esc(rel(x.nx - T.now)) + '</span>');
-    const late = ((BR.D.dining && BR.D.dining.items) || []).filter(r => (r.meal || []).some(m => m === 'late' || m === '24h'))
+    const late = ((BR.D.dining && BR.D.dining.items) || []).filter(r => !/^(night|day)club$/.test(r.kind) && (r.meal || []).some(m => m === 'late' || m === '24h'))
       .sort((a, b) => (!!b.fb - !!a.fb) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));
     BR.lastFind = { label: 'Tonight · ' + BR.fmtDay(T.d), tonight: T, late };
     const sec = (id, title, n, body) => n ? '<div class="rs-sec" id="rs-' + id + '"><div class="rs-sh"><h3>' + title + '</h3><span class="count">' + n + '</span></div>' + body + '</div>' : '';
@@ -80,8 +80,9 @@
   // Open now: every restaurant, cafe, bar and club whose listed hours say it is open this minute, Fontainebleau first
   BR.openNowSheet = function () {
     if (!$('#modal').hidden) BR.closeModal();
-    const all = ((BR.D.dining && BR.D.dining.items) || []).filter(r => BR.openNow(r.hrs) === true)
+    let all = ((BR.D.dining && BR.D.dining.items) || []).filter(r => BR.openNow(r.hrs) === true)
       .sort((a, b) => (!!b.fb - !!a.fb) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));
+    const clubs = all.filter(r => /^(night|day)club$/.test(r.kind)); all = all.filter(r => !clubs.includes(r));   // clubs open now get their own section
     const fb = all.filter(r => r.fb), rest = all.filter(r => !r.fb), p = BR.lvParts();
     const hm = ((p.hh + 11) % 12 + 1) + ':' + String(p.mi).padStart(2, '0') + (p.hh < 12 ? ' AM' : ' PM');
     // most places list meal periods ("Dinner", "Lunch & dinner"), not exact hours: those usually serving at this hour come next, marked to confirm
@@ -95,15 +96,16 @@
       ((r.meal || []).some(m => MEAL[m]) || ((r.meal || []).includes('lunch') && (r.meal || []).includes('dinner') && t >= 690 && t < 1320)))
       .sort((a, b) => (!!b.fb - !!a.fb) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));
     const nfb = fb.length + likely.filter(r => r.fb).length;
-    BR.lastFind = { label: 'Open now · ' + hm + (likely.length ? ' (places listed by meal period: confirm hours)' : ''), order: ['D'], now: [], later: [], attr: [], din: all.concat(likely) };
+    BR.lastFind = { label: 'Open now · ' + hm + (likely.length ? ' (places listed by meal period: confirm hours)' : ''), order: ['D', 'N'], now: [], later: [], attr: [], din: all.concat(likely), club: clubs };
     const sec = (id, title, n) => n ? '<div class="rs-sec"><div class="rs-sh"><h3>' + title + '</h3><span class="count">' + n + '</span></div><div class="grid" id="rs-g-' + id + '"></div></div>' : '';
     $('#results-body').innerHTML = BR.rsHead('Open now in Las Vegas', 'Open at ' + esc(hm), all.length + ' open by their listed hours · ' + likely.length + ' usually serving at this hour · ' + nfb +
       ' at Fontainebleau · confirm before sending a guest') + (all.length + likely.length ? '' : BR.empty('Nothing shows open at this minute.')) +
       sec('ofb', 'At Fontainebleau', fb.length) + sec('oall', 'Around Las Vegas', rest.length) +
-      sec('olike', 'Usually serving at this hour · confirm hours', likely.length);
+      sec('olike', 'Usually serving at this hour · confirm hours', likely.length) + sec('oclub', 'Nightclubs open now · 21+', clubs.length);
     if (fb.length) BR.lazyGrid($('#rs-g-ofb'), fb, BR.dinCard);
     if (rest.length) BR.lazyGrid($('#rs-g-oall'), rest, BR.dinCard);
     if (likely.length) BR.lazyGrid($('#rs-g-olike'), likely, BR.dinCard);
+    if (clubs.length) BR.lazyGrid($('#rs-g-oclub'), clubs, BR.dinCard);
     BR.openSheet();
   };
 
@@ -198,7 +200,7 @@
     const L = BR.lastFind; if (!L) return [];
     const g = L.tonight ? [['Starting in the next 3 hours', L.tonight.soon.map(evItem)], ['Later tonight', L.tonight.later.map(evItem)], ['Late-night food & drinks', L.late.map(dinItem)]]
       : (L.order || ['S', 'A', 'D']).flatMap(t => ({ S: [['Shows & events in the guest’s dates', L.now.map(showItem)], ['Shows & events on later dates', L.later.map(showItem)]],
-        A: [['Things to do', L.attr.map(attrItem)]], D: [['Dining, bars & clubs', L.din.map(dinItem)]] })[t]);      // the same order as the sheet
+        A: [['Things to do', L.attr.map(attrItem)]], D: [['Dining & bars', L.din.map(dinItem)]], N: [['Nightclubs & dayclubs', (L.club || []).map(dinItem)]] })[t]);      // the same order as the sheet
     return g.filter(x => x[1].length);
   }
   BR.listCopy = function () {
