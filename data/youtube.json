@@ -1,5 +1,5 @@
 {
- "_about": "Checked YouTube videos (12 Dec 2026): each one is the show's, venue's or attraction's own video, or a local news or TV piece about it, checked with youtube.com/oembed. shows = desk show guide ids, attractions = activity ids, names = [words in the title, property or \"\", video] for other listings. A listing with no entry here gets a YouTube button only when its title is a named performer (concerts, headliners, comedians, magicians) or two teams.",
+ "_about": "Checked YouTube videos (12 Dec 2026; all re-checked 18 Dec 2026): each one is the show's, venue's or attraction's own video, or a local news or TV piece about it, checked with youtube.com/oembed. shows = desk show guide ids, attractions = activity ids, names = [words in the title, property or \"\", video] for other listings. A listing with no entry here gets a YouTube button only when its title is a named performer (concerts, headliners, comedians, magicians) or two teams.",
  "shows": {
   "o": "8JUgCC9mh0A",
   "mj-one": "6kLqvDj8wx4",
@@ -55,7 +55,7 @@
   "maverick": "_uit8YQc0Hg",
   "grand-canyon-west": "6JAKjbVRGGU",
   "valley-of-fire": "EU0ib_3aMEY",
-  "seven-magic": "zLjxfzeif_o",
+  "seven-magic": "TskyAe1I6XA",
   "dig-this": "LegAMeDLIO4",
   "battlefield": "QZivM-adam4",
   "stadium-swim": "jdrF_rqEh_Q",
