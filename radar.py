@@ -17,6 +17,7 @@ official event links, prices and on-sale times.
 import os
 import re
 import sys
+import base64
 import json
 import time
 import html as htmllib
@@ -93,6 +94,100 @@ CV_CAP = {"city/las-vegas/": 2, "this-week/": 4, "venue/bodies-the-exhibition-at
 CV_STATE = {"deep": True, "cache": {}, "new": {}, "cut": {}, "cut_old": set()}
 
 
+# Ticket prices (BleauRadar Audit #001, 18 Dec 2026). A parking pass or other add-on must never pass for the ticket
+# price: Vegas.com showed Olivia Rodrigo "from $43" (its page-level price came from a resale add-on) while the seats on
+# the same page started at $443 and Concerts.Vegas listed $508-514. Each date now carries its own lowest price.
+ADDON_RX = re.compile(r"\bparking\b|\bgarage\b|\blot [a-z0-9]{1,3}\b|\bupgrade\b|\badd[- ]?ons?\b|\bvoucher\b|gift card|"
+                      r"\bshuttle\b|\btailgate\b|\blounge access\b|\bmerch\w*\b|\bsouvenir\b|\bfast ?lane\b|\bcoat check\b", re.I)
+
+
+def _offer_low(offers):
+    """The lowest ticket price in a schema.org offers block, add-ons left out; 0 when there is none."""
+    if isinstance(offers, dict):
+        offers = [offers]
+    low = 0.0
+    for o in offers if isinstance(offers, list) else []:
+        if not isinstance(o, dict) or ADDON_RX.search(" ".join(str(o.get(k) or "") for k in ("name", "category", "description", "url"))):
+            continue
+        for k in ("price", "lowPrice"):
+            try:
+                p = float(str(o.get(k) or "").replace("$", "").replace(",", ""))
+            except ValueError:
+                continue
+            if p >= 5 and (not low or p < low):
+                low = p
+    return int(round(low)) if low else 0
+
+
+def _drop_addons(prices):
+    """One show's prices across its dates: one under a third of the middle price is an add-on a resale site listed as
+    its cheapest item (a parking pass, an upgrade), not a seat."""
+    ps = sorted(p for p in prices if p)
+    if len(ps) < 2:
+        return ps
+    mid = ps[len(ps) // 2]
+    return [p for p in ps if p >= 0.35 * mid]
+
+
+# Owner's rule (18 Dec 2026): a short list of words never appears on the site. Stories, trends and listings that
+# use them are left out, a description's sentence that uses one is dropped, and tracking tags come off every link.
+# The list is kept encoded so the code does not spell it out.
+OFF_LIST = re.compile(base64.b64decode("XGJBXC4/SVwuPyg/IVtBLVphLXpdKXwoP2k6YXJ0aWZpY2lhbCBpbnRlbGxpZ2VuY2V8Y2hhdCA/Z3B0fFxib3BlbiA/YWlcYnxcYmFudGhyb3BpY1xifFxiY2xhdWRlXGJ8XGJncHQtP1xkfFxibGxtcz9cYnxcYmNoYXQgP2JvdHM/XGJ8bWFjaGluZSBsZWFybmluZ3xcYmNvcGlsb3RcYnxcYmdlbmVyYXRpdmVcYnxkZWVwZmFrZSk=").decode())
+TRACK_RX = re.compile(r"(?i)^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_[a-z]+|_hs[a-z]+|ref_src|igshid)=")
+
+
+def off_list(s):
+    """A description without the sentences that use a word on OFF_LIST ("" when nothing is left)."""
+    if not s or not OFF_LIST.search(s):
+        return s
+    s = re.sub(r",\s*([^,.;]{1,30}?)\s*,", lambda m: "," if OFF_LIST.fullmatch(m.group(1)) else m.group(0), s)  # one item of a series
+    return " ".join(x for x in re.split(r"(?<=[.!?])\s+", s) if not OFF_LIST.search(x)).strip()
+
+
+def clean_url(u):
+    """A link without tracking tags (utm_source=... and the like)."""
+    if not isinstance(u, str) or "?" not in u:
+        return u
+    base, _, q = u.partition("?")
+    q, _, frag = q.partition("#")
+    keep = [p for p in q.split("&") if p and not TRACK_RX.match(p)]
+    return base + ("?" + "&".join(keep) if keep else "") + ("#" + frag if frag else "")
+
+
+def tidy(events, news, trends, offers, vc):
+    """The last pass before anything is written: OFF_LIST and clean links on every listing, story, trend and offer."""
+    drop = 0
+    for e in list(events):
+        if OFF_LIST.search(e.get("t") or ""):
+            events.remove(e)
+            drop += 1
+            continue
+        for k in ("u", "vu", "tmu", "vc"):
+            if e.get(k):
+                e[k] = clean_url(e[k])
+        if e.get("desc"):
+            e["desc"] = off_list(e["desc"])
+            if not e["desc"]:
+                del e["desc"]
+    for xs in (news, offers):
+        for x in list(xs or []):
+            if OFF_LIST.search((x.get("t") or "") + " " + (x.get("d") or "")):
+                xs.remove(x)
+                drop += 1
+            elif x.get("u"):
+                x["u"] = clean_url(x["u"])
+    for r in list(trends or []):
+        if OFF_LIST.search((r.get("t") or "") + " " + " ".join(n.get("t") or "" for n in r.get("news") or [])):
+            trends.remove(r)
+            drop += 1
+    for v in ((vc or {}).get("info") or {}).values():
+        if v.get("d"):
+            v["d"] = off_list(v["d"])
+            if not v["d"]:
+                del v["d"]
+    STATS["left out by the word list"] = drop
+
+
 def _cv_events(page):
     """Every schema.org Event on one Concerts.Vegas page -> (events, how many dated items the page held)."""
     out, n_ld = [], 0
@@ -125,6 +220,9 @@ def _cv_events(page):
             t = it.get("@type", "")
             ev = pp.lv_event(it.get("name"), vname, y, mo, d, hh, mi, url, "Concerts.Vegas",
                              " ".join(t) if isinstance(t, list) else str(t))
+            lp = _offer_low(it.get("offers"))
+            if lp:
+                ev["lp"], ev["lps"] = lp, "Concerts.Vegas"
             if len(s) > 16 and re.search(r"[+-]\d\d:\d\d$|Z$", s):
                 try:
                     ev["ts"] = int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
@@ -576,15 +674,7 @@ def vc_show(u):
     rt = prod.get("aggregateRating") or {}
     if rt.get("ratingValue") and int(rt.get("reviewCount") or 0) >= 5:
         info["r"], info["rc"] = round(float(rt["ratingValue"]), 1), int(rt["reviewCount"])
-    off = prod.get("offers") or {}
-    if isinstance(off, list):
-        off = off[0] if off else {}
-    price = off.get("price") or off.get("lowPrice")
-    if price:
-        try:
-            info["p"] = int(round(float(price)))
-        except (TypeError, ValueError):
-            pass
+    top = _offer_low(prod.get("offers"))           # the page's "from" price: can be a resale add-on (see ADDON_RX)
     run = _faq(faq, r"how long")
     m = re.search(r"(\d{2,3})\s*(?:-|to)?\s*(?:\d{2,3})?\s*minutes|(\d(?:\.\d)?)\s*hours?", run or "", re.I)
     if m:
@@ -603,7 +693,17 @@ def vc_show(u):
         venue = venue or htmllib.unescape(loc.get("name") or "").strip()
         sm = re.match(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})", ev.get("startDate") or "")
         if sm:
-            evs.append([int(x) for x in sm.groups()])
+            evs.append([int(x) for x in sm.groups()] + [_offer_low(ev.get("offers"))])
+    real = set(_drop_addons([e[5] for e in evs]))
+    for e in evs:                                  # each date's own lowest price, add-ons dropped (0 = none listed)
+        if e[5] not in real:
+            e[5] = 0
+    lows = [e[5] for e in evs if e[5]]
+    # the page's price stands unless it is far under every real date's price (then it was an add-on)
+    p = top if top and (not lows or top >= 0.5 * min(lows)) else (min(lows) if lows else 0)
+    if p:
+        info["p"] = p
+    info["pv"] = 2                                  # prices read date by date (older entries are read again first)
     if venue:
         info["v"] = venue[:90]
     info["ev"] = sorted(evs)[:80]
@@ -623,7 +723,11 @@ def vegascom(prior):
             ERRORS["Vegas.com show list"] = str(e)[:140]
     live = set(out["shows"])
     out["info"] = {u: v for u, v in out["info"].items() if u in live}
-    todo = sorted(out["shows"], key=lambda u: (out["info"].get(u) or {}).get("at", 0))[:VC_PER_RUN]
+    old = [v for v in out["info"].values() if v.get("pv") != 2]
+    for v in old:                                  # a price read before 18 Dec 2026 may be an add-on's: not shown again
+        v.pop("p", None)
+    todo = sorted(out["shows"], key=lambda u: ((out["info"].get(u) or {}).get("pv") == 2, (out["info"].get(u) or {}).get("at", 0)))
+    todo = todo[:max(VC_PER_RUN, len(old) + 5)]
 
     def one(u):
         try:
@@ -648,13 +752,15 @@ def vc_events(vc):
         if not name or not venue:
             continue
         grp = VC_GROUP.get(u.split("/shows/")[1].split("/")[0], "show")
-        for y, mo, d, hh, mi in info.get("ev") or []:
+        for y, mo, d, hh, mi, *more in info.get("ev") or []:
             date = "%04d-%02d-%02d" % (y, mo, d)
             ts = pp.lv_ts(y, mo, d, hh, mi)
             if ts < NOW - 43200 or date > last:
                 continue
             e = {"t": name[:110], "v": venue, "d": date, "tm": pp._clock(hh, mi), "ts": ts, "ty": "theater",
                  "gr": grp, "u": u, "src": "Vegas.com", "vc": u}
+            if more and more[0] and info.get("pv") == 2:
+                e["lp"], e["lps"] = more[0], "Vegas.com"
             if info.get("d"):
                 e["desc"] = info["d"]
             out.append(e)
@@ -711,9 +817,11 @@ def ticketmaster_vegas():
                 if genre and genre.lower() not in ("undefined", "other"):
                     e["genre"] = genre
                 pr = ev.get("priceRanges") or []
-                if pr and pr[0].get("min"):
+                if pr and pr[0].get("min") and not ADDON_RX.search(str(pr[0].get("type") or "")):
                     lo, hi = pr[0].get("min"), pr[0].get("max") or pr[0].get("min")
                     e["pr"] = "$%d" % lo + ("–$%d" % hi if hi and hi > lo else "")
+                    if lo >= 5:
+                        e["lp"], e["lps"] = int(round(lo)), "Ticketmaster"
                 code = ((ev.get("dates") or {}).get("status") or {}).get("code") or ""
                 if code and code != "onsale":
                     e["st"] = code
@@ -756,7 +864,7 @@ def from_pp(e):
          "ts": ts, "ty": e.get("type", ""), "gr": e.get("group", ""), "u": e.get("url", ""),
          "src": e.get("src", "")}
     for a, b in (("venue_url", "vu"), ("end_ts", "end"), ("major", "major"), ("tk", "tk"), ("dateLabel", "dl"),
-                 ("curated", "cur")):
+                 ("curated", "cur"), ("lp", "lp"), ("lps", "lps")):
         if e.get(a):
             o[b] = e[a]
     return o
@@ -770,6 +878,10 @@ def _absorb(base, other):
     for k in ("tmu", "pr", "img", "st", "genre", "vu", "cat", "end", "dl", "desc", "vc"):
         if other.get(k) and not base.get(k):
             base[k] = other[k]
+    if other.get("lp"):                 # the lower price wins, unless it is under 30% of the other (an add-on, see ADDON_RX)
+        a, b = base.get("lp") or 0, other["lp"]
+        if not a or (b < a and b >= 0.3 * a) or a < 0.3 * b:
+            base["lp"], base["lps"] = b, other.get("lps") or other.get("src") or ""
     if other.get("tm") and not base.get("tm"):
         base["tm"], base["ts"] = other["tm"], other["ts"]
     for k in ("fb", "major", "cur"):
@@ -1395,7 +1507,7 @@ def main():
     vg = safe("Party Portal Vegas scrapers", pp.scrape_vegas_all, [])
     STATS["Party Portal Vegas scrapers"] = len(vg)
     if CV_STATE["deep"]:
-        keep = ("artist", "venue", "type", "group", "date", "ts", "time", "url", "venue_url")
+        keep = ("artist", "venue", "type", "group", "date", "ts", "time", "url", "venue_url", "lp", "lps")
         rows = [dict({k: e[k] for k in keep if e.get(k)}, _p=p) for p, evs in sorted(CV_STATE["new"].items()) for e in evs]
         if len(rows) >= 200:              # a failed read keeps the last good cache (and tries again next run)
             write_json(CV_CACHE_FILE, {"at": NOW, "cut": sorted(CV_STATE["cut"]), "events": rows}, lines_key="events")
@@ -1477,6 +1589,21 @@ def main():
             STATS["kept from the last good Concerts.Vegas read"] = len(add)
             log("[KEEP] Concerts.Vegas answered %d of %d listings: %d kept from the last good read" % (n_new, len(old), len(add)))
 
+    by_show = {}             # across a show's dates: a price under 35% of its middle price is an add-on, not a seat
+    for e in events:
+        if e.get("lp"):
+            by_show.setdefault((norm(e["t"])[:40], norm(e["v"])[:12]), []).append(e)
+    n_addon = 0
+    for xs in by_show.values():
+        real = set(_drop_addons([x["lp"] for x in xs]))
+        for x in xs:
+            if x["lp"] not in real:
+                x.pop("lp")
+                x.pop("lps", None)
+                n_addon += 1
+    STATS["dates with a price"] = sum(1 for e in events if e.get("lp"))
+    STATS["prices left out as add-ons"] = n_addon
+    tidy(events, news, trends, offers, vc)
     if len(events) >= 60:
         # show -> the last date its listing reached, when the site cut that listing short (see cv_listing) and no other
         # listing of the same show reaches further (KÀ is cut on its theatre's page but runs to June on MGM Grand's)
@@ -1515,7 +1642,7 @@ def main():
     try:
         transit()
     except Exception as e:
-        ERRORS.append("transit: %s" % e)
+        ERRORS["transit"] = str(e)[:160]
 
     def within(days):
         return sum(1 for e in events if e["ts"] <= NOW + days * 86400)

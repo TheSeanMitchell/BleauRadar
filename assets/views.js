@@ -183,7 +183,10 @@
     else if (o.tent) b.push('<span class="b b-tent">Tentative</span>');
     if (o.free) b.push('<span class="b b-free">Free</span>');
     const vi = BR.vcInfo(o);
-    if (vi && vi.p) b.push('<span class="b b-price" title="Lowest ticket price on Vegas.com' + (vi.r ? ' · rated ' + vi.r + ' by ' + vi.rc + ' guests' : '') + '">from $' + vi.p + (vi.r ? ' · ★' + vi.r : '') + '</span>');
+    // this date's own lowest price (add-ons such as parking passes left out by the bot), else Vegas.com's "from" price
+    const lp = o.lp ? [o.lp, (o.lps || 'the ticket site') + ' for this date'] : vi && vi.p ? [vi.p, 'Vegas.com'] : null;
+    if (lp) b.push('<span class="b b-price" title="Lowest ticket price on ' + esc(lp[1]) + (vi && vi.r ? ' · rated ' + vi.r + ' by ' + vi.rc + ' guests' : '') + '">from $' + lp[0] + (vi && vi.r ? ' · ★' + vi.r : '') + '</span>');
+    else if (vi && vi.r) b.push('<span class="b b-price" title="Rated ' + vi.r + ' by ' + vi.rc + ' Vegas.com guests">★' + vi.r + '</span>');
     const hol = o.d && BR.holiday(o.d);
     if (hol && /Christmas|New Year/.test(hol)) b.push('<span class="b b-hol">' + esc(hol) + '</span>');
     if (!compact) b.push('<span class="b b-cat">' + esc(BR.catLabel(o.cat)) + '</span>');
@@ -846,14 +849,16 @@
       g: gs.g, tags: gs.tags, u: gs.u, level: 1, why: ['No dated listings found: ask the box office'], times: [], tm: '' };
     const F = BR.F, inR = occs.filter(x => x.d >= F.from && x.d <= F.to).length;
     const list = occs.map(x => '<li class="' + (x.d >= F.from && x.d <= F.to ? 'inr' : '') + (x.id === focusId ? ' focus' : '') + '"><span class="md">' +
-      esc(BR.fmtDay(x.d)) + '</span><span class="mt">' + BR.timeHtml(x) + '</span>' + BR.risk(x) + addBtn('o:' + x.id, '', x.t, x.d) + '</li>').join('');
+      esc(BR.fmtDay(x.d)) + '</span><span class="mt">' + BR.timeHtml(x) + (x.lp ? ' <span class="mpr" title="Lowest ticket price on ' + esc(x.lps || 'the ticket site') + '">· from $' + x.lp + '</span>' : '') + '</span>' + BR.risk(x) + addBtn('o:' + x.id, '', x.t, x.d) + '</li>').join('');
     const cls = ref.fb ? 'fb' : ref.top ? 'top' : BR.isAdult(ref) ? 'adult' : '';
     if (!ref.prop) Object.assign(ref, BR.propOf(ref.h, ref.v));
     // what it is and where, always: the source's own words, Vegas.com's, the desk's note, or a plain line built from the listing
     const vi = BR.vcInfo(ref) || {}, about = BR.aboutOf(ref), facts = [];
     if (vi.len) facts.push('Run time ' + vi.len);
     if (vi.age) facts.push('Ages ' + vi.age);
-    if (vi.p) facts.push('Tickets from $' + vi.p + ' on Vegas.com');
+    const low = occs.filter(x => x.lp && x.d >= BR.today()).sort((a, b) => a.lp - b.lp)[0];
+    if (low) facts.push('Tickets from $' + low.lp + ' on ' + (low.lps || 'the ticket site') + (occs.length > 1 ? ' (' + BR.fmtDay(low.d) + '; each date’s price is in the list)' : ''));
+    else if (vi.p) facts.push('Tickets from $' + vi.p + ' on Vegas.com');
     if (vi.r) facts.push('★ ' + vi.r + ' from ' + vi.rc.toLocaleString() + ' Vegas.com reviews');
     const where = BR.venueTxt(ref) + (ref.area && ref.area !== 'Fontainebleau' ? ' · ' + ref.area : '') + (BR.walkable(ref.prop) && !ref.fb ? ' · a short walk from Fontainebleau' : '');
     const own = ref.u && !/\/\/(www\.)?vegas\.com\//i.test(ref.u) ? safeUrl(ref.u) : '', vc = BR.vcUrl(ref);

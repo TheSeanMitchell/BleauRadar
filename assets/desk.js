@@ -135,7 +135,7 @@
       }
       const inR = occs.filter(x => x.d >= F.from && x.d <= F.to), use = o0 ? [o0] : (inR.length ? inR : occs).slice(0, 4), o = use[0];
       const more = o0 ? 0 : (inR.length ? inR.length : occs.length) - use.length, vi = BR.vcInfo(o) || {}, tk = ticketUrl(o);
-      const facts = [vi.p ? 'Tickets from $' + vi.p : '', vi.len ? 'Run time ' + vi.len : '', vi.age ? 'Ages ' + vi.age : (/18\+|21\+/.test(o.age || '') ? 'Ages ' + o.age : '')].filter(Boolean).join(' · ');
+      const facts = [o.lp ? 'Tickets from $' + o.lp : vi.p ? 'Tickets from $' + vi.p : '', vi.len ? 'Run time ' + vi.len : '', vi.age ? 'Ages ' + vi.age : (/18\+|21\+/.test(o.age || '') ? 'Ages ' + o.age : '')].filter(Boolean).join(' · ');
       return lines([o.t, use.map(x => BR.fmtDay(x.d) + (x.tm ? ' · ' + x.tm : '')).join('\n') + (more > 0 ? '\n+ ' + more + ' more date' + (more > 1 ? 's' : '') : ''),
         BR.venueTxt(o), facts, tk ? (BR.TICKET_CATS.has(o.cat) && !o.free ? 'Tickets: ' : 'Details: ') + tk : '',
         dirLine(o.v || o.t, o.h || (o.prop && o.prop !== o.v ? o.prop : ''), o.fb, BR.walkable(o.prop)), '', sig()]);

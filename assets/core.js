@@ -387,7 +387,7 @@ window.BR = window.BR || {};
   const SEL_RX = /\s+[—–-]\s+select dates$/i;
   const base = () => ({ k: '', t: '', v: '', h: '', prop: '', area: '', d: '', tm: '', cat: 'festival', age: '', fb: false, top: false,
     bravo: false, major: false, g: [], tags: [], u: '', tmu: '', src: '', note: '', isNew: false, buzz: '', tent: false, tents: null,
-    sel: false, ongoing: '', free: false, feat: null, alt: null, desc: '', fs: 0, vc: '', ecat: '' });
+    sel: false, ongoing: '', free: false, feat: null, alt: null, desc: '', fs: 0, vc: '', ecat: '', lp: 0, lps: '' });
   let CATV = [];
   function fromScraped(e, pp) {
     let cat = catOf(e), guess = false;
@@ -399,7 +399,7 @@ window.BR = window.BR || {};
       cat, age: cat === 'adult' ? '18+' : (cat === 'nightlife' || cat === 'dayclub') ? '21+' : '', fb, top: e.ty === 'sphere', major: !!e.major,
       g: uniq((CAT_G[cat] || []).concat(...G_RX.filter(r => r[0].test(e.t + ' ' + (e.v || '') + ' ' + (e.cat || ''))).map(r => r[1])))
         .filter(k => !((k === 'family' || k === 'teens') && (/^(adult|nightlife|dayclub)$/.test(cat) || /\bufc\b|boxing|\bmma\b|\bfight night\b/i.test(e.t || '')))), guess, u: e.u || '', tmu: e.tmu || '', src: e.src || '', isNew: !!e.new, buzz: e.buzz || '', free: !!e.free || /\bfree\b/i.test(e.t || ''),
-      img: e.img || '', desc: e.desc || '', fs: e.fs || 0, vc: e.vc || '', ecat: e.cat || '',
+      img: e.img || '', desc: e.desc || '', fs: e.fs || 0, vc: e.vc || '', ecat: e.cat || '', lp: e.lp || 0, lps: e.lps || '',
       srcs: uniq([e.src].concat(e.also || []).filter(Boolean)),
     });
   }
@@ -411,6 +411,8 @@ window.BR = window.BR || {};
     if (e.tmu) o.tmu = e.tmu;
     if (e.desc && !o.desc) o.desc = e.desc;
     if (e.vc && !o.vc) o.vc = e.vc;
+    // a date's lowest ticket price: the lower one wins unless it is under 30% of the other (a parking pass or add-on)
+    if (e.lp && (!o.lp || (e.lp < o.lp && e.lp >= 0.3 * o.lp) || o.lp < 0.3 * e.lp)) { o.lp = e.lp; o.lps = e.lps || e.src || ''; }
     if (e.fs && (!o.fs || e.fs < o.fs)) o.fs = e.fs;
     if (e.buzz) o.buzz = e.buzz;
     if (e.new) o.isNew = true;
@@ -558,7 +560,7 @@ window.BR = window.BR || {};
       const tk = toks(o.t).filter(w => w.length >= 4 && !/^\d+$/.test(w) && !GENERIC.has(w));
       const list = slots.get(sk) || [], p = o.k[0] === 's' && list.find(x => x.tk.some(w => tk.includes(w)));
       if (!p) { list.push({ o, tk }); slots.set(sk, list); return; }
-      absorb(p.o, { u: o.u, tmu: o.tmu, desc: o.desc, vc: o.vc, fs: o.fs, buzz: o.buzz, new: o.isNew, major: o.major, fb: o.fb, tm: o.tm, src: o.src, also: o.srcs }, [], []);
+      absorb(p.o, { u: o.u, tmu: o.tmu, desc: o.desc, vc: o.vc, lp: o.lp, lps: o.lps, fs: o.fs, buzz: o.buzz, new: o.isNew, major: o.major, fb: o.fb, tm: o.tm, src: o.src, also: o.srcs }, [], []);
       if (p.o.guess && !o.guess) Object.assign(p.o, { cat: o.cat, g: o.g, age: o.age || p.o.age, guess: false });
       p.o.aka = uniq((p.o.aka || []).concat(o.t));
       if (VS.test(o.t) && !VS.test(p.o.t)) { p.o.aka.push(p.o.t); p.o.t = o.t; }      // the listing that names the teams wins
