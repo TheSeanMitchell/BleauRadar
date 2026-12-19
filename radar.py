@@ -1953,6 +1953,10 @@ def main():
         elif cvc.get("events"):           # turned away: the last good cache serves the next runs, a new try in 11 hours
             cvc["tried"] = NOW
             write_json(CV_CACHE_FILE, cvc, lines_key="events")
+            # 18 Dec 2026: the new site ignores ?pagenum= (page 2 answers page 1 again) and loads later dates only
+            # through its own buttons, so this read finds none: say so instead of "read now"
+            STATS["Concerts.Vegas later pages"] = "tried now, none found: kept the cache of %s" % (
+                datetime.fromtimestamp(int(cvc.get("at") or 0), timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
         STATS["Concerts.Vegas later-page events"] = len(rows)
     cur = safe("Party Portal curated", lambda: pp.lv_curated_events(NOW, vg), [])
     fests = safe("festivals", lambda: [f for f in pp.festivals_json(NOW) if f.get("region") == "vegas"], [])
