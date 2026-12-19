@@ -10,6 +10,7 @@
 
   /* ---------- one tap for the questions the desk hears every day ---------- */
   BR.QUICK = [['@tonight', 'Tonight'], ['@open', 'Open now'], ['steak', 'Steakhouses'], ['brunch', 'Brunch'], ['breakfast', 'Breakfast'], ['late night food', 'Late-night food'],
+    ['vegetarian', 'Vegetarian & vegan'], ['gluten free', 'Gluten-free'],
     ['kids', 'Kids & family'], ['free', 'Free things'], ['walking distance', 'Walk from here'], ['rooftop', 'Views & rooftops'], ['romantic', 'Romantic'],
     ['comedy', 'Comedy'], ['magic', 'Magic'], ['cirque', 'Cirque du Soleil'], ['burlesque', 'Burlesque'], ['clubs', 'Nightclubs'],
     ['pool', 'Pools & dayclubs'], ['spa', 'Spa'], ['shopping', 'Shopping'], ['museum', 'Museums'], ['golf', 'Golf'], ['sports', 'Sports'], ['watch the game', 'Watch the game'], ['new years eve', 'New Year’s Eve'], ['downtown', 'Downtown']];
@@ -240,7 +241,10 @@
       html: '<b>Midnight on the Strip:</b> eight minutes of fireworks by Fireworks by Grucci (theme “Lucky Sevens”), launched from the roofs of nine resorts: ' +
         '<b>Fontainebleau</b>, MGM Grand, Aria, Planet Hollywood, Caesars Palace, Treasure Island, The Venetian, Resorts World and The STRAT. ' +
         'About 350,000 people fill the Strip for it, so expect heavy crowds and traffic. <b>Downtown:</b> Fremont Street’s 21+ Countdown Under the Canopy starts at 7 pm ' +
-        '(tickets at fremontstreetexperience.com).' }];
+        '(tickets at fremontstreetexperience.com).' },
+    { rx: /vegan|vegetarian|veggie|plant based|meatless|gluten|celiac|coeliac/i, until: '2099-12-31', src: 'each restaurant’s own menu or page, checked Dec 18, 2026',
+      html: '<b>Diet asks:</b> these restaurants’ own menus or pages show vegan, vegetarian or gluten-free dishes. Tap a card to see what that menu marks. ' +
+        'For celiac or a serious allergy, tell the restaurant when booking and remind the server at the table.' }];
   BR.deskNote = q => {
     const t = BR.today(), n = BR.NOTES.find(x => t <= x.until && x.rx.test(q || ''));
     return n ? '<div class="rs-note">' + n.html + ' <span class="fine">Source: ' + esc(n.src) + '</span></div>' : '';

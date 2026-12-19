@@ -281,6 +281,8 @@
     ['business', 'Business meals', r => (r.g || []).includes('business')],
     ['family', 'Kid-friendly', r => (r.g || []).includes('family')],
     ['budget', 'Budget-friendly', r => (r.g || []).includes('budget') || r.price === '$'],
+    ['veg', 'Vegetarian & vegan', r => has(r, 'vegan-options') || has(r, 'vegetarian-options') || has(r, 'plant-based-dishes')],
+    ['gf', 'Gluten-free', r => has(r, 'gluten-free-options')],
   ];
   const kindOf = k => (k === 'nightclub' || k === 'dayclub') ? 'club' : k;
   // one name for a room however a listing spells it: "LIV Nightclub" = "LIV Las Vegas", "Azul Bar" = "Azul"
@@ -912,6 +914,8 @@
       '<div class="m-grid"><div class="m-main">' + (r.d ? '<div class="m-sec m-about"><h5>What to expect</h5><p>' + esc(r.d) + '</p>' +
       ((r.known || []).length ? '<p class="m-facts">Known for: ' + r.known.map(esc).join(' · ') + '</p>' : '') + '</div>' : '') +
       '<div class="m-sec"><h5>Hours</h5><p>' + esc(r.hrs || '') + '</p></div>' +
+      (r.diet ? '<div class="m-sec m-diet"><h5>Vegan · vegetarian · gluten-free</h5><p>' + esc(r.diet) + '</p><p class="fine">' +
+        (r.dietv ? 'From their own menu or page, checked ' + esc(BR.fmtShort(r.dietv)) + '. ' : '') + 'For celiac or a serious allergy, tell the restaurant when booking.</p></div>' : '') +
       '<div class="m-sec"><h5>Cuisine · meals · price</h5><div class="gchips">' + (r.cuisine || []).map(c => fchip(c.toLowerCase(), c)).join('') +
       (r.meal || []).map(m => fchip((MEAL[m] || m).toLowerCase(), MEAL[m] || m)).join('') + (r.price ? '<span>' + esc(r.price) + '</span>' : '') + '</div></div>' +
       (r.note ? '<div class="m-sec"><h5>Concierge note</h5><p>' + esc(r.note) + '</p></div>' : '') +
