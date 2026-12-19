@@ -178,18 +178,20 @@
     [/^(drag|drag shows?|drag brunch)$/, ['drag$']],
     [/^(country|western|cowboy|rodeo)$/, ['country', 'western', 'cowboy', 'rodeo', 'nfr$']],
     [/^(edm|house music|techno|electronic)$/, ['edm$', 'house$', 'dj$', 'electronic']],
-    // real asks the listings have few or no words for: each keeps the raw word out (third field), so a near-spelled name
-    // ("Whitney" for whiskey, "SlotZilla" for slots, "Busy Boss" for bus tour) never answers them
+    // real asks the listings have few or no words for: the third field keeps the raw word to whole words (1), so a
+    // near-spelled name ("Whitney" for whiskey, "SlotZilla" for slots, "Busy Boss" for bus tour) never answers them while
+    // a real name still does ("Scotch 80 Prime", the San Jose Sharks, the Pittsburgh Penguins), or keeps it out (2)
     [/^(whiske?ys?|whiskies|bourbons?|scotch|whiske?y bars?|bourbon bars?)$/, ['whiskey', 'whisky', 'bourbon'], 1],
     [/^(sake|sake bars?)$/, ['sake$'], 1],
-    [/^(casinos?|gambl(e|ing)|blackjack|craps|roulette|baccarat|slots?|slot machines?|table games?|video poker|pai gow)$/, ['casino games', 'table games'], 1],
+    [/^(pho|vietnamese|banh mi|bun bo hue)$/, ['pho$', 'vietnamese', 'banh mi'], 1],
+    [/^(casinos?|gambl(e|ing)|blackjack|craps|roulette|baccarat|slots?|slot machines?|table games?|video poker|pai gow)$/, ['casino games', 'table games'], 2],
     [/^(bikes?|biking|bicycles?|cycling|e ?bikes?|bike rentals?|bike tours?)$/, ['bike$', 'bikes$', 'bicycle', 'cycling', 'biking', 'e bike'], 1],
     [/^(boats?|boating|boat tours?|boat rides?|kayaks?|kayaking|paddle ?board(ing)?|lake cruises?)$/, ['boat tour', 'boat ride', 'kayak', 'lake cruise', 'paddleboard', 'paddle board'], 1],
     [/^(exotic cars?|supercars?|race cars?|drive a (ferrari|lamborghini|supercar)|ferrari|lamborghini|track driving|stock cars?|driving experiences?)$/, ['supercar', 'exotics racing', 'track driving', 'race car', 'stock car'], 1],
     [/^(racing|races?|race track|racetrack|nascar|motorsports?|grand prix|speedway)$/, ['nascar', 'grand prix', 'speedway', 'racetrack', 'supercar', 'exotics racing', 'stock car'], 1],
     [/^(zoos?|petting zoo|animals?|wildlife|aquariums?|sharks?|dolphins?|lions?|flamingos|penguins?)$/, ['aquarium', 'shark reef', 'wildlife', 'flamingos', 'zoo$'], 1],
     [/^(hot ?pots?|shabu|shabu ?shabu)$/, ['hot pot', 'hotpot', 'shabu'], 1],
-    [/^(bus tours?|city tours?|sightseeing|sightseeing tours?|hop on hop off|big bus|night tours?|strip tours?)$/, ['sightseeing', 'city tour', 'night tour', 'big bus', 'bus tour', 'strip at night'], 1],
+    [/^(bus tours?|city tours?|sightseeing|sightseeing tours?|hop on hop off|big bus|night tours?|strip tours?)$/, ['sightseeing', 'city tour', 'big bus', 'bus tour', 'strip at night'], 1],
     [/^(ghosts?|ghost tours?|haunted|haunted tours?|haunted houses?|paranormal|spooky)$/, ['haunted', 'paranormal', 'ghost', 'horror'], 1],
     [/^(guns?|gun ranges?|shooting|shooting ranges?|machine guns?|firearms?)$/, ['shooting range', 'machine gun', 'guns$'], 1],
     [/^(wine tasting|wine tastings|wineries|winery|vineyards?|sommelier)$/, ['wine']],
@@ -237,7 +239,7 @@
   // a typed word → the forms to look for: a guest's word through CONCEPTS, otherwise the word (and its singular) at a word start
   function alts(w) {
     const c = CONCEPTS.find(x => x[0].test(w));
-    if (c) return c[1].concat(w.length > 2 && !c[2] ? [w] : []);
+    if (c) return c[1].concat(w.length > 2 && c[2] !== 2 ? [c[2] ? w + '$' : w] : []);
     const a = [w];
     if (w.length > 3 && /s$/.test(w)) a.push(w.slice(0, -1));
     if (w.length > 4 && /es$/.test(w)) a.push(w.slice(0, -2));
@@ -396,8 +398,9 @@
     if (nws.length) html += '<div class="qg"><div class="qg-h">In the Las Vegas news <span>' + nws.length + '</span></div>' + nws.map(n => '<a class="qr qn" href="' +
       esc(BR.safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer"><b>' + (n.fb ? BR.icon('star') + ' ' : '') + esc(n.t) + '</b><span>' + esc((n.s || '') +
       (n.tab ? ' · ' + n.tab : '')) + '</span></a>').join('') + '</div>';
-    // nothing listed: a dated desk note may still answer it ("volcano": the Mirage closed in 2024)
-    box.innerHTML = html || ((BR.deskNote && BR.deskNote(q)) || '') + '<div class="qnone">No matches for “' + esc(q) + '”. Try one word: steak, brunch, burlesque, kids, rooftop, museum…</div>';
+    // nothing listed: a dated desk note may still answer it ("volcano": the Mirage closed in 2024); a place the desk
+    // holds back as closed says so above whatever else matched
+    box.innerHTML = html ? ((BR.closedNote && BR.closedNote(q)) || '') + html : ((BR.deskNote && BR.deskNote(q)) || '') + '<div class="qnone">No matches for “' + esc(q) + '”. Try one word: steak, brunch, burlesque, kids, rooftop, museum…</div>';
     box.hidden = false;
   }
   // "comedy tonight", "magic tomorrow": the day word picks the date, the rest is what the guest wants

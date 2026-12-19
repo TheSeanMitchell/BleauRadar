@@ -270,10 +270,22 @@
         (noEve.length ? ' <b>Not listed on Christmas Eve:</b> ' + li(noEve) + '.' : '') + (noDay.length ? ' <b>Not listed on Christmas Day:</b> ' + li(noDay) + '.' : '') +
         ' Confirm with the box office before booking, and call restaurants ahead: many keep holiday hours.';
     } });
+  // a search for a place the desk file holds back ("Picasso", "Downtown Cocktail Room") says why it is not listed: its
+  // name typed whole, without a chef's "by …" or a closing "nightclub" ("bazaar meat", "jewel"), or most of it from its
+  // start ("downtown cocktail"); never a bare word of it ("downtown", "bellagio")
+  const nameW = s => ' ' + BR.fold(String(s || '')).replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  const GENERIC = / (nightclub|night club|restaurant|bar|lounge|steakhouse|cafe|kitchen|grill|club|pub) $/;
+  BR.closedNote = q => {
+    const t = nameW(q), tl = t.trim().length;
+    if (tl < 4) return '';
+    return (BR.CLOSED || []).filter(x => { const n = nameW(x.n), nl = n.trim().length, n1 = n.split(' by ')[0].trimEnd() + ' ', n2 = n1.replace(GENERIC, ' ');
+      return nl >= 4 && ([n, n1, n2].some(v => v.trim().length >= 4 && t.includes(v)) || (n.startsWith(t) && tl >= 0.6 * nl)); }).slice(0, 2)
+      .map(x => '<div class="rs-note"><b>' + esc(x.n) + '</b>' + (x.h ? ' (' + esc(x.h) + ')' : '') + ' is not on the desk: ' + esc(x.why) + '</div>').join('');
+  };
   BR.deskNote = q => {
     const t = BR.today(), n = BR.NOTES.find(x => t <= x.until && x.rx.test(q || ''));
     const h = n ? (typeof n.html === 'function' ? n.html() : n.html) : '';
-    return h ? '<div class="rs-note">' + h + ' <span class="fine">Source: ' + esc(n.src) + '</span></div>' : '';
+    return BR.closedNote(q) + (h ? '<div class="rs-note">' + h + ' <span class="fine">Source: ' + esc(n.src) + '</span></div>' : '');
   };
   /* ---------- Getting around: every way from Fontainebleau to the places guests ask about ----------
      Facts checked 17 Dec 2026 on the operators' own sites: fontainebleaulasvegas.com (the Loop at Fontainebleau, rideshare),
@@ -393,6 +405,11 @@
       t: 'Pets are not permitted in the resort; service animals are.', links: [['FAQ page', FBP + '/information/frequently-asked-questions/']],
       rx: /^(pets?|dogs?|my dog|pet friendly|dog friendly|pets allowed|dogs allowed|pet policy|service animals?|service dogs?|emotional support (animal|dog)s?)$/,
       tip: 'Pets are not permitted at Fontainebleau; service animals are.' },
+    { id: 'casino', at: 'fb', k: 'Casino', s: 'table games, slots, race & sportsbook',
+      t: 'The High Limit room has table games, high-limit slots and poker machines; Solo Lounge is a quieter room for roulette and blackjack with cocktails; The Tavern is the race & sportsbook, with big screens and pub food. Casino hosts, credit and front money: the casino page. Problem Gambling HelpLine 1-800-GAMBLER.',
+      links: [['Casino page', FBP + '/casino/'], ['Casino hosts', FBP + '/casino/meet-our-team/'], ['Join Fontainebleau Rewards', FBP + '/fb-rewards/']],
+      rx: /^(casinos?|the casino|casino floor|gambl(e|ing)|blackjack|craps|roulette|baccarat|slots?|slot machines?|table games?|video poker|pai gow|high limit|high limit room|sports ?book|sports ?betting|bet on (the )?games?|place a bet|casino hosts?|players? club|rewards card|fontainebleau rewards)$/,
+      tip: 'Casino: table games, slots, High Limit, Solo Lounge (roulette and blackjack) and The Tavern race & sportsbook.' },
     { id: 'pool', at: 'fb', k: 'Pools in winter', s: 'one pool open for hotel guests',
       t: 'The main pool areas closed for the season on Nov 1, 2026; one pool stays open year-round for registered hotel guests (where can change with weather or events).',
       links: [['FAQ page', FBP + '/information/frequently-asked-questions/']] }];
