@@ -283,8 +283,8 @@
     ['business', 'Business meals', r => (r.g || []).includes('business')],
     ['family', 'Kid-friendly', r => (r.g || []).includes('family')],
     ['budget', 'Budget-friendly', r => (r.g || []).includes('budget') || r.price === '$'],
-    ['veg', 'Vegetarian & vegan', r => has(r, 'vegan-options') || has(r, 'vegetarian-options') || has(r, 'plant-based-dishes')],
-    ['gf', 'Gluten-free', r => has(r, 'gluten-free-options')],
+    ['veg', 'Vegetarian/Vegan', r => has(r, 'vegan-options') || has(r, 'vegetarian-options') || has(r, 'plant-based-dishes')],
+    ['gf', 'Gluten Free', r => has(r, 'gluten-free-options')],
   ];
   const kindOf = k => (k === 'nightclub' || k === 'dayclub') ? 'club' : k;
   // one name for a room however a listing spells it: "LIV Nightclub" = "LIV Las Vegas", "Azul Bar" = "Azul"

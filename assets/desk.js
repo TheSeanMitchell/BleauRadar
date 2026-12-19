@@ -10,7 +10,7 @@
 
   /* ---------- one tap for the questions the desk hears every day ---------- */
   BR.QUICK = [['@tonight', 'Tonight'], ['@open', 'Open now'], ['steak', 'Steakhouses'], ['brunch', 'Brunch'], ['breakfast', 'Breakfast'], ['late night food', 'Late-night food'],
-    ['vegetarian', 'Vegetarian & vegan'], ['gluten free', 'Gluten-free'],
+    ['vegetarian', 'Vegetarian/Vegan'], ['gluten free', 'Gluten Free'],
     ['kids', 'Kids & family'], ['free', 'Free things'], ['walking distance', 'Walk from here'], ['rooftop', 'Views & rooftops'], ['romantic', 'Romantic'],
     ['comedy', 'Comedy'], ['magic', 'Magic'], ['cirque', 'Cirque du Soleil'], ['burlesque', 'Burlesque'], ['clubs', 'Nightclubs'],
     ['pool', 'Pools & dayclubs'], ['spa', 'Spa'], ['shopping', 'Shopping'], ['museum', 'Museums'], ['golf', 'Golf'], ['sports', 'Sports'], ['watch the game', 'Watch the game'], ['new years eve', 'New Year’s Eve'], ['downtown', 'Downtown']];
