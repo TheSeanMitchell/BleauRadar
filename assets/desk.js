@@ -251,9 +251,29 @@
     { rx: /vegan|vegetarian|veggie|plant based|meatless|gluten|celiac|coeliac/i, until: '2099-12-31', src: 'each restaurant’s own menu or page, checked Dec 18, 2026',
       html: '<b>Diet asks:</b> these restaurants’ own menus or pages show vegan, vegetarian or gluten-free dishes. Tap a card to see what that menu marks. ' +
         'For celiac or a serious allergy, tell the restaurant when booking and remind the server at the table.' }];
+  // Christmas: which desk-guide shows are listed on Dec 24 and Dec 25, read from the live listings themselves (a show missing
+  // from a day is "not listed", never "dark": the box office has the last word)
+  const XMAS = ['2026-12-24', '2026-12-25'];
+  BR.NOTES.unshift({ rx: /christmas|xmas|x mas|santa|dec(ember)? 2[45]\b|holiday shows?/i, until: XMAS[1], src: 'the live show listings on this page',
+    html: () => {
+      let run = 0, both = 0; const noEve = [], noDay = [];
+      BR.byKey.forEach((occs, k) => {
+        if (k.indexOf('g:') !== 0) return;
+        const ds = new Set(occs.map(o => o.d)); if (!occs.some(o => o.d >= '2026-12-19' && o.d <= '2026-12-31')) return;
+        const n = occs[0].t.replace(/^Cirque du Soleil\s+/, '').replace(/ by Cirque du Soleil$/, '').replace(/[“”]/g, '');
+        run++; if (ds.has(XMAS[0]) && ds.has(XMAS[1])) both++;
+        if (!ds.has(XMAS[0])) noEve.push(n); if (!ds.has(XMAS[1])) noDay.push(n);
+      });
+      if (!run) return '';
+      const li = a => esc(a.sort((x, y) => x.localeCompare(y)).join(', '));
+      return '<b>Christmas Eve and Christmas Day (Thu Dec 24 · Fri Dec 25):</b> ' + both + ' of the ' + run + ' desk-guide shows running this week are listed on both days.' +
+        (noEve.length ? ' <b>Not listed on Christmas Eve:</b> ' + li(noEve) + '.' : '') + (noDay.length ? ' <b>Not listed on Christmas Day:</b> ' + li(noDay) + '.' : '') +
+        ' Confirm with the box office before booking, and call restaurants ahead: many keep holiday hours.';
+    } });
   BR.deskNote = q => {
     const t = BR.today(), n = BR.NOTES.find(x => t <= x.until && x.rx.test(q || ''));
-    return n ? '<div class="rs-note">' + n.html + ' <span class="fine">Source: ' + esc(n.src) + '</span></div>' : '';
+    const h = n ? (typeof n.html === 'function' ? n.html() : n.html) : '';
+    return h ? '<div class="rs-note">' + h + ' <span class="fine">Source: ' + esc(n.src) + '</span></div>' : '';
   };
   /* ---------- Getting around: every way from Fontainebleau to the places guests ask about ----------
      Facts checked 17 Dec 2026 on the operators' own sites: fontainebleaulasvegas.com (the Loop at Fontainebleau, rideshare),
