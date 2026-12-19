@@ -335,8 +335,8 @@
     ['Harry Reid Airport · flights and terminals', 'https://www.harryreidairport.com/'], ['Traffic and road closures · Nevada 511', 'https://www.nvroads.com/'],
     ['Las Vegas forecast · National Weather Service', 'https://forecast.weather.gov/MapClick.php?lat=36.1375&lon=-115.1547']];
   /* ---------- guest needs: health, errands and the hotel's own services ----------
-     Every line was read on the operator's own page on Dec 19, 2026: fontainebleaulasvegas.com (FAQ, Fitness Center, Lapis Spa,
-     Nail Lounge, IGK Salon, NutriDrip), walgreens.com (store pages and its store finder), sunrisehealthinfo.com and local.fedex.com.
+     Every line was read on the operator's own page on Dec 19, 2026: fontainebleaulasvegas.com (FAQ, Casino, Fitness Center,
+     Lapis Spa, Nail Lounge, IGK Salon, NutriDrip), walgreens.com (store pages and its store finder), sunrisehealthinfo.com and local.fedex.com.
      rx = the asks that open this line (a whole question, like "pharmacy" or "where is the gym"). */
   const FBP = 'https://www.fontainebleaulasvegas.com';
   BR.NEEDS_CHECKED = '2026-12-19';
@@ -369,6 +369,36 @@
       links: [['Walk there', 'walk:Westgate Las Vegas Resort, 3000 Paradise Rd'], ['Store page', 'https://local.fedex.com/en-us/nv/las-vegas/office-5711']],
       rx: /^(fedex|fed ex|ups|usps|post office|post offices|mail|mailing|mail a letter|stamps|ship|shipping|ship a package|ship something|send a package|print|printing|printer|print something|boarding pass|print boarding pass|business center|kinkos|copies|fax)$/,
       tip: 'Shipping and printing: FedEx Office inside the Westgate, 3000 Paradise Rd, about half a mile.' },
+    { id: 'checkin', at: 'fb', k: 'Check-in & check-out', s: 'check-in 3 PM · check-out 11 AM',
+      t: 'Early check-in or late check-out can be asked for, for a fee, through Resort Services or when booking online. The card shown at check-in is authorized for the room, resort fee and taxes, plus $150 a night for incidentals in standard rooms (no cash for the hold). The Fontainebleau app does mobile check-in and check-out.',
+      links: [['FAQ page', FBP + '/information/frequently-asked-questions/']],
+      rx: /^(check ?in|check ?out|check ?in time|check ?out time|checkout time|early check ?in|late check ?out|late checkout|incidentals?|incidental hold|deposit|security deposit|hold on (my )?card|mobile check ?in|mobile key)$/,
+      tip: 'Check-in 3 PM, check-out 11 AM; early or late for a fee through Resort Services.' },
+    { id: 'fee', at: 'fb', k: 'Resort fee', s: '$55 a night plus tax',
+      t: 'It covers in-room Wi-Fi for up to four devices, self-parking, the Fitness Center for up to two people, the concierge (special dining access and spa bookings) and local, U.S. long-distance and toll-free calls.',
+      links: [['FAQ page', FBP + '/information/frequently-asked-questions/']],
+      rx: /^(resort fees?|daily fees?|what does the resort fee include|wifi|wi ?fi|wifi password|wireless|internet)$/,
+      tip: 'Resort fee: $55 a night plus tax, with Wi-Fi for four devices, self-parking, the gym and calls.' },
+    { id: 'park', at: 'fb', k: 'Parking', s: 'self-parking free for hotel guests',
+      t: 'Free self-parking for hotel guests (scan the room key at the gate), Fontainebleau Rewards members (scan the card) and Nevada residents (scan a Nevada license at the exit); everyone else gets the first hour free, then $20 up to 24 hours. Event nights can have special pricing. Diners, shoppers and Lapis Spa guests who are not staying get valet validation. EV chargers at valet and on P1 by the main lobby entrance. No oversize parking: the garage clears 6′10″.',
+      links: [['FAQ page', FBP + '/information/frequently-asked-questions/']],
+      rx: /^(parking|park|park the car|park my car|can (i|we) park|to park|self ?parking|valet|valet parking|parking fees?|parking costs?|how much is parking|garage|parking garage|parking validation|validation|validate parking|ev charging|ev chargers?|electric car charging|car charging|charging stations?|tesla charging|tesla chargers?|oversized? parking|rv parking|truck parking)$/,
+      tip: 'Parking: free self-parking for hotel guests (scan the room key); visitors get the first hour free, then $20.' },
+    { id: 'bed', at: 'fb', k: 'Rollaway beds & refrigerators', s: 'rollaways from $50 a night',
+      t: 'Add a rollaway to the reservation online or ask at check-in. Every room has a cooling drawer; for a refrigerator for medical needs, tell the Front Desk on arrival.',
+      links: [['FAQ page', FBP + '/information/frequently-asked-questions/']],
+      rx: /^(rollaways?|roll ?aways?|rollaway beds?|roll ?away beds?|extra beds?|cots?|fridges?|refrigerators?|mini ?fridges?|medical fridge|medical refrigerator)$/,
+      tip: 'Rollaway beds from $50 a night; every room has a cooling drawer, and medical refrigerators on request.' },
+    { id: 'smoke', at: 'fb', k: 'Smoking', s: 'casino floor only',
+      t: 'Smoking anything in a guest room is prohibited (cigarettes, cigars, vapes, hookah, marijuana); tobacco may be smoked on the casino floor only.',
+      links: [['FAQ page', FBP + '/information/frequently-asked-questions/']],
+      rx: /^(smoking|smoke|smoking policy|smoking areas?|smoking rooms?|non ?smoking|can i smoke|where can i smoke|cigarettes?|vape|vapes|vaping|e ?cigs?|e ?cigarettes?)$/,
+      tip: 'Smoking: tobacco on the casino floor only; nothing in guest rooms.' },
+    { id: 'box', at: 'fb', k: 'Box office & will-call', s: 'open on event days only',
+      t: 'Hours vary by event. By phone Monday to Friday 10 AM – 5 PM: 702-678-9780 or boxoffice@fblasvegas.com; on weekdays the Concierge Desk sells tickets in person. BleauLive Theater: bags up to 8.5″ × 11″, all bags searched; most events allow re-entry until about 15 minutes before the scheduled end.',
+      links: [['FAQ page', FBP + '/information/frequently-asked-questions/']],
+      rx: /^(box office|boxoffice|box office hours|will ?call|ticket office|ticket pick ?up|pick up tickets|bag policy|bag size|clear bag|clear bag policy|re ?entry|theater bag policy|theatre bag policy)$/,
+      tip: 'Box office and will-call open on event days only; phone 702-678-9780, Mon–Fri 10 AM – 5 PM.' },
     { id: 'gym', at: 'fb', k: 'Fitness Center', s: 'Level 2 · daily 5 AM – 7 PM',
       t: 'Free morning group classes for hotel guests (stretch, recovery, strength): reserve at (702) 678-4410. Personal training and Pilates reformer by appointment.',
       links: [['Page', FBP + '/wellness/fitness-center/']],
@@ -406,15 +436,18 @@
       rx: /^(pets?|dogs?|my dog|pet friendly|dog friendly|pets allowed|dogs allowed|pet policy|service animals?|service dogs?|emotional support (animal|dog)s?)$/,
       tip: 'Pets are not permitted at Fontainebleau; service animals are.' },
     { id: 'casino', at: 'fb', k: 'Casino', s: 'table games, slots, race & sportsbook',
-      t: 'The High Limit room has table games, high-limit slots and poker machines; Solo Lounge is a quieter room for roulette and blackjack with cocktails; The Tavern is the race & sportsbook, with big screens and pub food. Casino hosts, credit and front money: the casino page. Problem Gambling HelpLine 1-800-GAMBLER.',
+      t: 'The High Limit room has table games, high-limit slots and poker machines; Solo Lounge is a quieter room for roulette and blackjack with cocktails; The Tavern is the race & sportsbook, with big screens and pub food. No poker room (poker novelty games only). Smoking is allowed on the casino floor. Casino hosts, credit and front money: the casino page. Problem Gambling HelpLine 1-800-GAMBLER.',
       links: [['Casino page', FBP + '/casino/'], ['Casino hosts', FBP + '/casino/meet-our-team/'], ['Join Fontainebleau Rewards', FBP + '/fb-rewards/']],
-      rx: /^(casinos?|the casino|casino floor|gambl(e|ing)|blackjack|craps|roulette|baccarat|slots?|slot machines?|table games?|video poker|pai gow|high limit|high limit room|sports ?book|sports ?betting|bet on (the )?games?|place a bet|casino hosts?|players? club|rewards card|fontainebleau rewards)$/,
+      rx: /^(casinos?|the casino|casino floor|gambl(e|ing)|blackjack|craps|roulette|baccarat|slots?|slot machines?|table games?|video poker|poker|poker rooms?|pai gow|high limit|high limit room|sports ?book|sports ?betting|bet on (the )?games?|place a bet|casino hosts?|players? club|rewards card|fontainebleau rewards)$/,
       tip: 'Casino: table games, slots, High Limit, Solo Lounge (roulette and blackjack) and The Tavern race & sportsbook.' },
     { id: 'pool', at: 'fb', k: 'Pools in winter', s: 'one pool open for hotel guests',
       t: 'The main pool areas closed for the season on Nov 1, 2026; one pool stays open year-round for registered hotel guests (where can change with weather or events).',
       links: [['FAQ page', FBP + '/information/frequently-asked-questions/']] }];
   BR.needFor = q => {
-    const s = BR.fold(String(q || '')).replace(/[’'‘`]/g, '').replace(/[^a-z0-9+ ]+/g, ' ').replace(/\b(where( is| s|s)?|is there|do you have|any|a|an|the|nearest|closest|near( here| by|by)?|close by|i need|we need|need|find|get)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    // the question words around the need go ("what time is check out", "box office hours", "when does the gym open")
+    const s = BR.fold(String(q || '')).replace(/[’'‘`]/g, '').replace(/[^a-z0-9+ ]+/g, ' ')
+      .replace(/\b(where( is| s|s)?|is there|do you have|any|a|an|the|nearest|closest|near( here| by|by)?|close by|i need|we need|need|find|get|what time( is| does| do)?|when( is| does| do)?|how much( is| does)?|whats|what s|what is)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim().replace(/ (open|opens|close|closes|hours)$/, '');
     return s ? BR.NEEDS.find(n => n.rx && n.rx.test(s)) || null : null;
   };
   BR.goNeed = n => {
