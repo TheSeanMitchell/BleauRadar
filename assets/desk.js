@@ -81,7 +81,7 @@
   // Open now: every restaurant, cafe, bar and club whose listed hours say it is open this minute, Fontainebleau first
   BR.openNowSheet = function () {
     if (!$('#modal').hidden) BR.closeModal();
-    let all = ((BR.D.dining && BR.D.dining.items) || []).filter(r => BR.openNow(r.hrs) === true)
+    let all = ((BR.D.dining && BR.D.dining.items) || []).filter(r => BR.openNowR(r) === true)
       .sort((a, b) => (!!b.fb - !!a.fb) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));
     const clubs = all.filter(r => /^(night|day)club$/.test(r.kind)); all = all.filter(r => !clubs.includes(r));   // clubs open now get their own section
     const fb = all.filter(r => r.fb), rest = all.filter(r => !r.fb), p = BR.lvParts();
@@ -92,7 +92,7 @@
     const MEAL = { breakfast: t >= 420 && t < 660, brunch: (wd === 0 || wd === 6) && t >= 570 && t < 900, lunch: t >= 690 && t < 900,
       dinner: t >= 1020 && t < 1320, late: t >= 1320 || t < 120, '24h': true };
     const UNSURE = /opening|seasonal|select nights|confirm nights|club calendar|check the schedule|closed/i;
-    const likely = ((BR.D.dining && BR.D.dining.items) || []).filter(r => BR.openNow(r.hrs) == null && !UNSURE.test(r.hrs || '') &&
+    const likely = ((BR.D.dining && BR.D.dining.items) || []).filter(r => BR.openNowR(r) == null && !UNSURE.test(r.hrs || '') &&
       !/club$/.test(String(r.k || r.kind || r.type || '')) &&
       ((r.meal || []).some(m => MEAL[m]) || ((r.meal || []).includes('lunch') && (r.meal || []).includes('dinner') && t >= 690 && t < 1320)))
       .sort((a, b) => (!!b.fb - !!a.fb) || (!!b.top - !!a.top) || a.n.localeCompare(b.n));

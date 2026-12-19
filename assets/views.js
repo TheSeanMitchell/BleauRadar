@@ -197,6 +197,8 @@
     if (x.fb) b.push('<span class="b b-fb">' + icon('star') + 'Fontainebleau</span>');
     else if (x.top) b.push('<span class="b b-top">Top pick</span>');
     if (x.bravo) b.push('<span class="b b-bravo">BRAVO</span>');
+    if (x.shut && BR.today() <= x.shut.to) b.push('<span class="b b-shut" title="' + esc(shutTxt(x)) + '">' + (BR.isShut(x) ? 'Closed until ' +
+      esc(BR.fmtShort(BR.addDays(x.shut.to, 1))) : 'Closed ' + esc(BR.fmtShort(x.shut.from)) + '–' + esc(BR.fmtShort(x.shut.to))) + '</span>');
     if (x.ver) b.push('<span class="b b-ver" title="Hours checked ' + esc(x.ver) + '">' + icon('check') + 'Verified ' + esc(BR.fmtShort(x.ver)) + '</span>');
     if (/18\+|21\+/.test(x.age || '')) b.push('<span class="b b-adult">' + esc(x.age) + '</span>');
     (x.tags || []).slice(0, 3).forEach(t => { const l = String(t).replace(/-/g, ' '); b.push('<button type="button" class="b b-tag" data-find="' + esc(l) + '" title="Everything tagged ' + esc(l) + '">' + esc(l) + '</button>'); });
@@ -419,6 +421,11 @@
     const a = m[3] || ap; if (!a) return null;
     return (+m[1] % 12 + (a === 'pm' ? 12 : 0)) * 60 + +(m[2] || 0);
   };
+  // a place closed for set dates (shut: {from, to, why}) is closed through them, whatever its hours say
+  BR.isShut = r => !!(r && r.shut && BR.today() >= r.shut.from && BR.today() <= r.shut.to);
+  BR.openNowR = r => BR.isShut(r) ? false : BR.openNow(r.hrs);
+  const shutTxt = r => r && r.shut && BR.today() <= r.shut.to ? 'Closed ' + BR.fmtShort(r.shut.from) + '–' + BR.fmtShort(r.shut.to) +
+    (r.shut.why ? ' (' + r.shut.why + ')' : '') + ', open again ' + BR.fmtShort(BR.addDays(r.shut.to, 1)) : '';
   BR.openNow = function (txt) {
     const t = String(txt || '').toLowerCase().replace(/[\u2013\u2014]/g, '-');
     if (!t || /closed for the season|^opening |temporarily closed|^pool season|check the schedule/.test(t)) return /closed/.test(t) ? false : null;
@@ -479,7 +486,7 @@
     const need = N.filter(x => x.ts > now - 2 * 86400 && (x.fb || NEED_RX.test(x.tab || ''))).sort((a, b) => (b.fb || 0) - (a.fb || 0) || b.ts - a.ts).slice(0, 6);
     const tips = BR.deskTips(T, T), hol = BR.holiday(T), offers = BR.offerList(5), trends = BR.trendChips(10);
     const KIND = { restaurant: 'Restaurant', cafe: 'Café', foodhall: 'Food hall', bar: 'Bar', nightclub: 'Nightclub', dayclub: 'Dayclub' };
-    const openFb = ((BR.D.dining && BR.D.dining.items) || []).filter(r => r.fb && BR.openNow(r.hrs) === true);
+    const openFb = ((BR.D.dining && BR.D.dining.items) || []).filter(r => r.fb && BR.openNowR(r) === true);
     const closed = localStorage.getItem('br-brief-closed') === T;
     el.innerHTML = '<details class="brief"' + (closed ? '' : ' open') + '><summary><span class="eyebrow">Today at the desk</span><b>' + esc(BR.fmtDay(T)) + '</b>' +
       (hol ? '<em>' + esc(hol) + '</em>' : '') + '<span class="bsum">' + esc(wxs) + fb.length + ' at Fontainebleau · ' + big.length + ' big crowd' + (big.length === 1 ? '' : 's') +
@@ -913,7 +920,7 @@
       '</div><h3>' + esc(r.n) + '</h3><div class="m-venue">' + esc([where, r.chef ? 'Chef ' + r.chef : ''].filter(Boolean).join(' · ')) + '</div><div class="badges">' + placeBadges(r) + '</div></div>' +
       '<div class="m-grid"><div class="m-main">' + (r.d ? '<div class="m-sec m-about"><h5>What to expect</h5><p>' + esc(r.d) + '</p>' +
       ((r.known || []).length ? '<p class="m-facts">Known for: ' + r.known.map(esc).join(' · ') + '</p>' : '') + '</div>' : '') +
-      '<div class="m-sec"><h5>Hours</h5><p>' + esc(r.hrs || '') + '</p></div>' +
+      '<div class="m-sec"><h5>Hours</h5><p>' + esc(r.hrs || '') + '</p>' + (shutTxt(r) ? '<p class="m-shut">' + esc(shutTxt(r)) + '.</p>' : '') + '</div>' +
       (r.diet ? '<div class="m-sec m-diet"><h5>Vegan · vegetarian · gluten-free</h5><p>' + esc(r.diet) + '</p><p class="fine">' +
         (r.dietv ? 'From their own menu or page, checked ' + esc(BR.fmtShort(r.dietv)) + '. ' : '') + 'For celiac or a serious allergy, tell the restaurant when booking.</p></div>' : '') +
       '<div class="m-sec"><h5>Cuisine · meals · price</h5><div class="gchips">' + (r.cuisine || []).map(c => fchip(c.toLowerCase(), c)).join('') +
