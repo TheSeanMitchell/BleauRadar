@@ -2076,6 +2076,9 @@ def main():
     STATS["dates with a price"] = sum(1 for e in events if e.get("lp"))
     STATS["prices left out as add-ons"] = n_addon
     tidy(events, news, trends, offers, vc)
+    n_gone = len(events)
+    events[:] = [e for e in events if not page_gone(e)]
+    STATS["listings left out: page gone (desk read)"] = n_gone - len(events)
     if len(events) >= 60:
         # show -> the last date its listing reached, when the site cut that listing short (see cv_listing) and no other
         # listing of the same show reaches further (KÀ is cut on its theatre's page but runs to June on MGM Grand's)
@@ -2160,6 +2163,18 @@ def seed_liv():
     write_json("events.json", d, lines_key="events")
 
 
+GONE_FILE = "gone.json"
+_GONE = None
+
+
+def page_gone(e):
+    """A listing the desk read found taken down (its only page answers 404/410): GitHub's refreshes leave it out too."""
+    global _GONE
+    if _GONE is None:
+        _GONE = set((load_json(GONE_FILE, {}).get("urls") or {}).keys())
+    return bool(_GONE) and not e.get("also") and e.get("u") in _GONE
+
+
 def prune_dead(evs):
     """Desk read: a listing kept from an older read whose only page now answers 404/410 (the site took it down, 18 Dec 2026:
     about 1 in 20 Visit Las Vegas pages) is dropped, so no button leads to a missing page."""
@@ -2178,6 +2193,11 @@ def prune_dead(evs):
     ids = set(id(e) for e in gone)
     for e in gone:
         print("  dropped (page gone):", e["src"], e["d"], e["t"][:60])
+    # remembered for 60 days, so GitHub's refreshes (which never read these pages) stop adding them back
+    g = load_json(GONE_FILE, {}).get("urls") or {}
+    g.update({e["u"]: lv_today() for e in gone})
+    cutoff = datetime.fromtimestamp(NOW - 60 * 86400, timezone.utc).strftime("%Y-%m-%d")
+    write_json(GONE_FILE, {"urls": {u: d for u, d in sorted(g.items()) if d >= cutoff}})
     print("dead-link check: %d pages read, %d gone" % (len(cand), len(gone)))
     return [e for e in evs if id(e) not in ids]
 

@@ -198,7 +198,7 @@
     else if (x.top) b.push('<span class="b b-top">Top pick</span>');
     if (x.bravo) b.push('<span class="b b-bravo">BRAVO</span>');
     if (x.shut && BR.today() <= x.shut.to) b.push('<span class="b b-shut" title="' + esc(shutTxt(x)) + '">' + (BR.isShut(x) ? 'Closed until ' +
-      esc(BR.fmtShort(BR.addDays(x.shut.to, 1))) : 'Closed ' + esc(BR.fmtShort(x.shut.from)) + '–' + esc(BR.fmtShort(x.shut.to))) + '</span>');
+      esc(BR.fmtShort(BR.addDays(x.shut.to, 1))) : 'Closed ' + esc(BR.fmtShort(x.shut.from)) + '–' + esc(x.shut.from.slice(0, 7) === x.shut.to.slice(0, 7) ? BR.fmtShort(x.shut.to).split(' ')[1] : BR.fmtShort(x.shut.to))) + '</span>');
     if (x.ver) b.push('<span class="b b-ver" title="Hours checked ' + esc(x.ver) + '">' + icon('check') + 'Verified ' + esc(BR.fmtShort(x.ver)) + '</span>');
     if (/18\+|21\+/.test(x.age || '')) b.push('<span class="b b-adult">' + esc(x.age) + '</span>');
     (x.tags || []).slice(0, 3).forEach(t => { const l = String(t).replace(/-/g, ' '); b.push('<button type="button" class="b b-tag" data-find="' + esc(l) + '" title="Everything tagged ' + esc(l) + '">' + esc(l) + '</button>'); });
@@ -424,7 +424,7 @@
   // a place closed for set dates (shut: {from, to, why}) is closed through them, whatever its hours say
   BR.isShut = r => !!(r && r.shut && BR.today() >= r.shut.from && BR.today() <= r.shut.to);
   BR.openNowR = r => BR.isShut(r) ? false : BR.openNow(r.hrs);
-  const shutTxt = r => r && r.shut && BR.today() <= r.shut.to ? 'Closed ' + BR.fmtShort(r.shut.from) + '–' + BR.fmtShort(r.shut.to) +
+  const shutTxt = r => r && r.shut && BR.today() <= r.shut.to ? 'Closed ' + BR.fmtShort(r.shut.from) + '–' + (r.shut.from.slice(0, 7) === r.shut.to.slice(0, 7) ? BR.fmtShort(r.shut.to).split(' ')[1] : BR.fmtShort(r.shut.to)) +
     (r.shut.why ? ' (' + r.shut.why + ')' : '') + ', open again ' + BR.fmtShort(BR.addDays(r.shut.to, 1)) : '';
   BR.openNow = function (txt) {
     const t = String(txt || '').toLowerCase().replace(/[\u2013\u2014]/g, '-');
