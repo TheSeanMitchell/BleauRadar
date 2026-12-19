@@ -299,6 +299,33 @@
     return res;
   }
   BR.searchMatch = match;
+  // "airport", "uber", "monorail", "parking", "weather": Getting Around, which has every way to each place (the Airport card for the airport)
+  const GO_Q = /^(?:(?:how (?:do (?:i|we|they)|to|can (?:i|we|they)) get to|getting to|ride to|directions to|way to)\s+(?:the\s+)?)?(airport|the airport|harry reid|harry reid airport|mccarran|uber|ubers|lyft|lyfts|rideshare|ride share|rideshares|taxi|taxis|cab|cabs|limo|limos|car service|black car|shuttle|shuttles|monorail|the monorail|vegas loop|the loop|loop|tesla|teslas|tesla tunnel|boring company|bus|buses|the deuce|deuce|rtc|parking|valet|valet parking|self parking|rental car|rental cars|car rental|rent a car|directions|getting around|transportation|transport|transit|traffic|road closures|lvcc|convention center|las vegas convention center|weather|forecast|weather forecast)\??$/i;
+  const GO_TIP = [[/airport|harry reid|mccarran/, 'Airport: every way there is on the Harry Reid card.', 0],
+    [/lvcc|convention center/, 'Convention Center: walkable from here, or the Loop to any hall.', 1],
+    [/uber|lyft|rideshare|ride share|taxi|cab|limo|car service|black car|shuttle/, 'Rideshare pickup: Level V1, South Lobby. Each place below has an Uber button.'],
+    [/loop|tesla|boring/, 'Vegas Loop: Level V1, far lane of Rideshare Pickup.'],
+    [/monorail/, 'Monorail: nearest station is SAHARA, about half a mile north.'],
+    [/bus|deuce|rtc/, 'The Deuce: the Circus Circus stop across the Strip, around the clock.'],
+    [/park|valet|rental|rent a car/, 'Parking: Fontainebleau’s parking page is under Transit, airport & roads.', 'links'],
+    [/weather|forecast/, 'Forecast: the National Weather Service link is under Transit, airport & roads.', 'links'],
+    [/traffic|road/, 'Traffic and closures: Nevada 511 is under Transit, airport & roads.', 'links']];
+  BR.goGetting = q => {
+    const s = BR.fold(q), sec = document.getElementById('getting'); if (!sec) return;
+    const tip = GO_TIP.find(x => x[0].test(s)), at = tip && tip[2] != null ? tip[2] : null;
+    const el = at === 'links' ? document.querySelector('#getting-body .gt-grid') : at != null ? document.querySelectorAll('#getting-body .gd')[at] : null;
+    (el || sec).scrollIntoView({ behavior: 'smooth', block: el ? 'center' : 'start' });
+    if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2600); }
+    BR.toast(tip ? tip[1] : 'Getting Around: rideshare, the Loop, the monorail, the bus, and every way to each place.');
+  };
+  // "bachelorette", "guys trip", "big group", "wheelchair": that guest type's own list
+  const GUEST_Q = [[/^(bachelorettes?|bachelorette party|girls trip|girls weekend|girls night( out)?|hen party|hen do|ladies night)$/, 'bachelorette'],
+    [/^(bachelors?|bachelor party|guys trip|guys weekend|boys trip|boys weekend|stag party|stag do)$/, 'bachelor'],
+    [/^(large groups?|big groups?|groups?|group dinner|group of \d+)$/, 'group'], [/^(conventions?|business trip|business travell?ers?|conference)$/, 'business'],
+    [/^(first time|first timers?|first time in vegas|first visit)$/, 'first-timer'], [/^(foodies?)$/, 'foodie'],
+    [/^(lgbtq\+?|lgbt|gay|gay bars?|queer)$/, 'lgbtq'], [/^(wheelchair|wheelchairs|accessible|accessibility|mobility|disabled|handicap|handicapped|ada)$/, 'access'],
+    [/^(seniors?|older guests?|elderly)$/, 'couple-older'], [/^(photo spots?|instagram|instagrammable|selfies?)$/, 'photo'],
+    [/^(thrills?|adrenaline|thrill seekers?)$/, 'thrill'], [/^(been before|something new|repeat guests?|regulars?)$/, 'veteran']];
   const inStay = x => { if (!x.k) return false; const F = BR.F; return (BR.byKey.get(x.k) || []).some(o => o.d >= F.from && o.d <= F.to); };
   // "open now", "what's open", "restaurants open now" ask for the Open now list ("open" alone and "now open" stay searches for new openings)
   const OPEN_Q = /^(?:(?:what['’]?s|whats|what is|who['’]?s|anything|places?|restaurants?|food|bars?|kitchens?)\s+)?open(?:\s+right)?\s+now\??$|^(?:what['’]?s|whats|what is|who['’]?s|anything)\s+open\??$/i;
@@ -306,6 +333,9 @@
     const box = $('#qres');
     if (!q.trim()) { showQuick(); return; }
     if (OPEN_Q.test(q.trim())) { box.innerHTML = '<button type="button" class="qall" data-find="@open">' + BR.icon('clock') + 'Open now: every place open this minute, Fontainebleau first<span>Enter</span></button>'; box.hidden = false; return; }
+    if (GO_Q.test(q.trim())) { box.innerHTML = '<button type="button" class="qall" data-find="' + esc(q.trim()) + '">' + BR.icon('search') + esc((GO_TIP.find(x => x[0].test(BR.fold(q))) || [0, 'Getting Around: every way there, with maps and an Uber button'])[1]) + '<span>Enter</span></button>'; box.hidden = false; return; }
+    { const gq = BR.fold(q).replace(/[’']/g, '').replace(/[^a-z0-9+ ]+/g, ' ').trim(), gw = GUEST_Q.find(x => x[0].test(gq));
+      if (gw) { box.innerHTML = '<button type="button" class="qall" data-find="@g:' + gw[1] + '">' + BR.icon('search') + 'Good for: ' + esc(BR.GUEST_LABEL[gw[1]] || gw[1]) + '<span>Enter</span></button>'; box.hidden = false; return; } }
     const dq = dayOf(q);
     if (dq && !dq.rest) { box.innerHTML = '<button type="button" class="qall" data-find="' + esc(q.trim()) + '">' + BR.icon('clock') + (dq.tom ? 'Everything on tomorrow' : 'Tonight: what starts next') + '<span>Enter</span></button>'; box.hidden = false; return; }
     let res = match(dq ? dq.rest : q);
@@ -355,6 +385,8 @@
     if (q === '@open') { BR.openNowSheet(); return; }
     // "open now", "what's open", "restaurants open now": the Open now list ("open" alone and "now open" stay searches for new openings)
     if (OPEN_Q.test(q)) { $('#q').value = ''; BR.openNowSheet(); return; }
+    if (GO_Q.test(q)) { $('#q').value = ''; BR.goGetting(q); return; }
+    { const gq = BR.fold(q).replace(/[’']/g, '').replace(/[^a-z0-9+ ]+/g, ' ').trim(), gw = GUEST_Q.find(x => x[0].test(gq)); if (gw && q.indexOf('@g:') !== 0) { BR.find('@g:' + gw[1]); return; } }
     const guest = q.indexOf('@g:') === 0 ? q.slice(3) : '';
     let label = guest ? (BR.GUEST_LABEL[guest] || guest) : q;
     $('#q').value = guest ? '' : q;

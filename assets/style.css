@@ -828,3 +828,5 @@ body.rs-open .to-top { display: none; }
 /* a dated desk note above matching results (New Year's Eve fireworks) */
 .rs-note { margin: 10px 0 14px; padding: 10px 14px; border-left: 4px solid var(--gold); background: var(--gold-soft); border-radius: 0 10px 10px 0; font-size: 13.5px; line-height: 1.5; color: var(--ink); }
 .rs-note .fine { color: var(--muted); font-size: 11.5px; }
+/* a card a search jumped to glows for a moment */
+.gd.flash, .gt-grid.flash { box-shadow: 0 0 0 3px #C9A227; transition: box-shadow .4s; }
