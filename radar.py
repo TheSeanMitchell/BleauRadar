@@ -84,6 +84,19 @@ pp.LV_CV_PAGES[:] = list(dict.fromkeys(CV_RENAMED.get(_p, _p) for _p in pp.LV_CV
 for _o, _n in CV_RENAMED.items():
     if _o in pp.LV_CV_SHORT:
         pp.LV_CV_SHORT[_n] = pp.LV_CV_SHORT.pop(_o)
+# 18 Dec 2026: these listing pages answer 404 on the new site; their rooms' dates come from the all-dates read below
+CV_GONE = {"venue/downtown-las-vegas-events-center-events/", "venue/myrons-at-the-smith-center/",
+           "venue/orleans-showroom-at-the-orleans-hotel/", "venue/criss-angel-theater-at-planet-hollywood-resort-casino/",
+           "venue/chippendales-theater-at-planet-hollywood-resort-casino/", "venue/david-copperfield-theater-at-mgm-grand-events/",
+           "venue/house-of-tape-in-the-underground-theater/", "venue/copa-room-at-tuscany-suites-casino/",
+           "venue/delirious-comedy-club-silver-sevens-hotel-casino/", "venue/agave-ballroom-at-durango-casino-resort/",
+           "shows/paris/", "burlesque-shows/", "attractions/", "venue/jabbawockeez-theater-at-the-mgm-grand/",
+           "venue/v-theater-planet-hollywood-resort-casino/", "venue/v1-v-theater-planet-hollywood-resort-casino/",
+           "venue/v2-v-theater-upstairs-showroom-planet-hollywood-resort-casino/", "venue/v3-v-theater-planet-hollywood-resort-casino/",
+           "venue/omnia-las-vegas-at-caesars-palace/"}
+# every Las Vegas date to the horizon, read through the site's own "Load More" call (see cv_all)
+CV_ALL = "all-las-vegas-dates/"
+pp.LV_CV_PAGES[:] = [_p for _p in pp.LV_CV_PAGES if _p not in CV_GONE] + [CV_ALL]
 # A listing is read to the horizon. Resort and category listings print no "Upcoming Events: N" line, so the engine
 # stopped after their first page (about one week: Dita Von Teese showed three dates). Pages 1-2 are read on every
 # run; later pages are re-read about twice a day and kept in data/cv_cache.json in between, to stay light on the site.
@@ -317,10 +330,123 @@ def _cv_events(page):
     return out, n_ld
 
 
+# 18 Dec 2026: the new site no longer pages by ?pagenum= (page 2 answers page 1 again); its "Load More" button and month
+# tabs call a Next.js server action instead: a POST to a page with a Next-Action header and the list's filters, answered
+# with plain JSON (100 dates a call, every field the listing shows). The action id changes when the site is rebuilt, so
+# a refused id is looked up again among the ids in the site's own scripts.
+CV_ACTION = ["f2bcc2161581bcee8d148507885a41dc51644fd2"]
+CV_LAS_VEGAS = 2355          # the site's id for the city of Las Vegas
+
+
+def _cv_post(action, page, per=100, start=None, end=None):
+    f = {"cities": [CV_LAS_VEGAS], "performers": None, "categoriesExc": None, "venues": None, "keyword": "", "country": "all",
+         "states": None, "page": page, "perPage": per, "onlyVip": "No", "onlyMgt": "No", "showParkingEvents": "No",
+         "hideOpenDated": True, "openDatedPerformers": [], "autoWithManually": "No", "minPrice": None, "eventsAbove": 0,
+         "datePeriods": "none", "startDate": start, "endDate": end, "lat": None, "lng": None, "geoPoints": None}
+    req = urllib.request.Request("https://concerts.vegas/comedy/", data=json.dumps([f]).encode("utf-8"), method="POST",
+                                 headers={"User-Agent": UA, "Next-Action": action, "Accept": "text/x-component",
+                                          "Content-Type": "text/plain;charset=UTF-8"})
+    txt = urllib.request.urlopen(req, timeout=45).read().decode("utf-8", "replace")
+    m = re.search(r"^1:(\{.*)$", txt, re.M)
+    d = json.loads(m.group(1)) if m else {}
+    if not isinstance(d.get("results"), list):
+        raise ValueError("no list in the answer")
+    return d
+
+
+def _cv_find_action():
+    """The site was rebuilt: try each action id in its scripts until one answers with dates."""
+    page = pp._fetch_page("https://concerts.vegas/comedy/")
+    for src in dict.fromkeys(re.findall(r'<script[^>]+src="(/_next/static/chunks/[^"]+)"', page)):
+        try:
+            js = pp._fetch_page("https://concerts.vegas" + src)
+        except Exception:
+            continue
+        for aid in dict.fromkeys(re.findall(r'\("([0-9a-f]{40,42})"\)', js)):
+            try:
+                if _cv_post(aid, 1, 1)["results"]:
+                    return aid
+            except Exception:
+                continue
+    raise ValueError("no working action id in the site's scripts")
+
+
+def _cv_api_event(it):
+    """One date from the site's own list -> the same event dict the page reader makes."""
+    s = str(it.get("datetimeOffset") or it.get("datetimeLocal") or "")
+    m = re.match(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)", s)
+    name = it.get("name") or ""
+    if not m or not name or re.match(r"\s*parking\b", name, re.I):
+        return None
+    v = it.get("venue") or {}
+    cats = " ".join(str(c.get("slug") or "") for c in it.get("categories") or [] if isinstance(c, dict))
+    ev = pp.lv_event(name, v.get("name") or "", int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)),
+                     int(m.group(5)), "https://concerts.vegas/event/%s/" % it["slug"] if it.get("slug") else "", "Concerts.Vegas",
+                     "SportsEvent" if "sport" in cats else "Event")
+    try:
+        if float(it.get("minPrice") or 0) > 0:
+            ev["lp"], ev["lps"] = int(round(float(it["minPrice"]))), "Concerts.Vegas"
+    except (TypeError, ValueError):
+        pass
+    try:
+        ev["ts"] = int(datetime.fromisoformat(str(it["datetimeOffset"]).replace("Z", "+00:00")).timestamp())
+    except Exception:
+        pass
+    return ev
+
+
+def cv_all():
+    """Every Las Vegas date on Concerts.Vegas up to the horizon. The site answers at most 10,000 dates to one question
+    and Las Vegas holds more, so it is asked a month at a time, 100 dates a call, six calls at once."""
+    horizon = time.time() + pp.LV_HORIZON_DAYS * 86400
+    day = datetime.fromtimestamp(NOW - 86400, timezone.utc).date()
+    try:
+        _cv_post(CV_ACTION[0], 1, 1)
+    except Exception as e:
+        log("  [CV] the Load More call was refused (%s): looking for its new id" % e)
+        CV_ACTION[0] = _cv_find_action()
+
+    def get(job):
+        p, a, b = job
+        for _ in range(2):
+            try:
+                return _cv_post(CV_ACTION[0], p, 100, a, b)
+            except Exception as e:
+                err = e
+        raise ValueError("%s page %d: %s" % (a, p, err))
+    seen, raw, calls = set(), [], 0
+    while datetime(day.year, day.month, day.day, tzinfo=timezone.utc).timestamp() <= horizon:
+        nxt = day.fromordinal(day.toordinal() + 31)
+        a, b = day.isoformat(), nxt.isoformat()
+        first = get((1, a, b))
+        pages = min(99, -(-int(first.get("count") or 0) // 100))
+        with ThreadPoolExecutor(6) as ex:
+            got = [first] + list(ex.map(get, [(p, a, b) for p in range(2, pages + 1)]))
+        calls += len(got)
+        for d in got:
+            for it in d["results"]:
+                if it.get("id") not in seen:
+                    seen.add(it.get("id"))
+                    raw.append(it)
+        day = nxt
+    out = [e for e in map(_cv_api_event, raw) if e and NOW - 43200 <= e.get("ts", NOW) <= horizon]
+    log("  [CV] all Las Vegas dates: %d from %d calls" % (len(out), calls))
+    return out
+
+
 def cv_listing(path):
     """One Concerts.Vegas listing, every page up to the horizon (replaces the engine's reader). Never raises.
     A listing that stops while its pages are still full (the site answers page 2 with page 1 again, a page fails, or
     the page cap is reached) is "cut": the shows still running at that point go on past what the site showed."""
+    if path == CV_ALL:
+        if CV_STATE["deep"]:
+            try:
+                evs = cv_all()
+                CV_STATE["new"][path] = evs
+                return path, evs
+            except Exception as e:
+                log("  [CV WARN] all Las Vegas dates: %s - the last good read serves" % e)
+        return path, [e for e in CV_STATE["cache"].get(path, []) if e.get("ts", 0) >= NOW - 43200]
     horizon = time.time() + pp.LV_HORIZON_DAYS * 86400
     cap = CV_CAP.get(path) or (10 if path.startswith("venue/") else 14)
     out, deep, first, last, cut = [], [], None, 0, False
@@ -1928,10 +2054,10 @@ def main():
     CV_STATE["deep"] = NOW - max(int(cvc.get("at") or 0), int(cvc.get("tried") or 0)) > CV_DEEP_EVERY
     if not CV_STATE["deep"]:
         CV_STATE["cut_old"] = set(cvc.get("cut") or [])
-        for e in cvc.get("events") or []:
-            e.update({"src": "Concerts.Vegas", "city": "Las Vegas", "region": "vegas"})
-            e.setdefault("time", "")
-            CV_STATE["cache"].setdefault(e.pop("_p", ""), []).append(e)
+    for e in cvc.get("events") or []:      # every run, so a refused deep read still serves the last good one
+        e.update({"src": "Concerts.Vegas", "city": "Las Vegas", "region": "vegas"})
+        e.setdefault("time", "")
+        CV_STATE["cache"].setdefault(e.pop("_p", ""), []).append(e)
     STATS["Concerts.Vegas later pages"] = "read now" if CV_STATE["deep"] else "from the cache of %s" % (
         datetime.fromtimestamp(int(cvc.get("at") or 0), timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
 
@@ -2165,6 +2291,15 @@ def seed_liv():
     d["events"] = sorted(evs, key=lambda e: (e.get("ts") or 0, e["t"]))
     d["count"] = len(d["events"])
     write_json("events.json", d, lines_key="events")
+    if "--desk" in sys.argv:          # a backup for GitHub: every Las Vegas date from Concerts.Vegas, kept as the last good read
+        try:
+            keep = ("artist", "venue", "type", "group", "date", "ts", "time", "url", "venue_url", "lp", "lps")
+            rows = [dict({k: e[k] for k in keep if e.get(k)}, _p=CV_ALL) for e in cv_all()]
+            if len(rows) >= 200:
+                write_json(CV_CACHE_FILE, {"at": NOW, "cut": [], "events": rows}, lines_key="events")
+            print("Concerts.Vegas dates written:", len(rows))
+        except Exception as e:
+            print("Concerts.Vegas dates failed:", e)
 
 
 GONE_FILE = "gone.json"
