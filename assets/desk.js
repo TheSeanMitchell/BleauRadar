@@ -242,6 +242,12 @@
         '<b>Fontainebleau</b>, MGM Grand, Aria, Planet Hollywood, Caesars Palace, Treasure Island, The Venetian, Resorts World and The STRAT. ' +
         'About 350,000 people fill the Strip for it, so expect heavy crowds and traffic. <b>Downtown:</b> Fremont Street’s 21+ Countdown Under the Canopy starts at 7 pm ' +
         '(tickets at fremontstreetexperience.com).' },
+    { rx: /volcano|\bmirage\b|secret garden|dolphin/i, until: '2027-12-31', src: 'Las Vegas Sun, July 17, 2024',
+      html: '<b>The Mirage is closed:</b> the resort shut on July 17, 2024, the night after the volcano’s last eruption, and its Secret Garden and Dolphin Habitat ' +
+        'had closed before that. Hard Rock Las Vegas is being built on the site.' },
+    { rx: /\bzion\b|\bbryce\b|national park|lake mead/i, until: '2099-12-31', src: 'National Park Service (nps.gov), checked Dec 19, 2026',
+      html: '<b>National parks:</b> Lake Mead National Recreation Area is about 25 miles from the airport, with Hoover Dam at its edge. Zion is about 170 miles away ' +
+        'and Bryce Canyon about 270, so those are very long day trips or overnight stays. The nearer day trips are below.' },
     { rx: /vegan|vegetarian|veggie|plant based|meatless|gluten|celiac|coeliac/i, until: '2099-12-31', src: 'each restaurant’s own menu or page, checked Dec 18, 2026',
       html: '<b>Diet asks:</b> these restaurants’ own menus or pages show vegan, vegetarian or gluten-free dishes. Tap a card to see what that menu marks. ' +
         'For celiac or a serious allergy, tell the restaurant when booking and remind the server at the table.' }];
@@ -296,6 +302,91 @@
     ['RTC · the Deuce and bus passes', 'https://www.rtcsnv.com/'], ['Fontainebleau · parking, rideshare and the Loop', 'https://www.fontainebleaulasvegas.com/information/parking-travel/'],
     ['Harry Reid Airport · flights and terminals', 'https://www.harryreidairport.com/'], ['Traffic and road closures · Nevada 511', 'https://www.nvroads.com/'],
     ['Las Vegas forecast · National Weather Service', 'https://forecast.weather.gov/MapClick.php?lat=36.1375&lon=-115.1547']];
+  /* ---------- guest needs: health, errands and the hotel's own services ----------
+     Every line was read on the operator's own page on Dec 19, 2026: fontainebleaulasvegas.com (FAQ, Fitness Center, Lapis Spa,
+     Nail Lounge, IGK Salon, NutriDrip), walgreens.com (store pages and its store finder), sunrisehealthinfo.com and local.fedex.com.
+     rx = the asks that open this line (a whole question, like "pharmacy" or "where is the gym"). */
+  const FBP = 'https://www.fontainebleaulasvegas.com';
+  BR.NEEDS_CHECKED = '2026-12-19';
+  BR.NEEDS = [
+    { id: 'er', at: 'near', k: 'Emergency: call 911', s: 'Nearest ER: Sunrise Hospital & Medical Center, 3186 S Maryland Pkwy, about 1.5 miles east',
+      t: 'Open around the clock for adults and children (Sunrise Children’s Hospital shares the address). Main line 702-961-5000.',
+      links: [['Drive there', 'map:Sunrise Hospital & Medical Center, 3186 S Maryland Pkwy'], ['ER page', 'https://www.sunrisehealthinfo.com/locations/sunrise-hospital/specialties/emergency-care']],
+      rx: /^(er|e r|emergency|emergencies|emergency room|emergency rooms|hospital|hospitals|nearest hospital|ambulance|911|trauma|trauma center|chest pain)$/,
+      tip: 'Emergency: call 911. Nearest ER: Sunrise Hospital, 3186 S Maryland Pkwy, about 1.5 miles east.' },
+    { id: 'urgent', at: 'near', k: 'Urgent care', s: 'for anything that is not an emergency',
+      t: 'Walk-in clinics near the hotel, with their hours and phone numbers on the map. Anything serious: the ER above, or 911.',
+      links: [['Clinics near here', 'https://www.google.com/maps/search/urgent+care/@36.13742,-115.15923,14z']],
+      rx: /^(urgent care|urgent cares|urgentcare|urgent|walk in clinic|walk in clinics|clinic|clinics|medical clinic|doctor|doctors|a doctor|physician|medical|medical care|sick|nurse|house call|house calls|stitches)$/,
+      tip: 'Urgent care: the map under Guest needs shows walk-in clinics near the hotel; anything serious, the ER or 911.' },
+    { id: 'rx', at: 'near', k: 'Walgreens · 3025 Las Vegas Blvd S', s: 'corner of Convention Center Dr, about 0.4 mile south',
+      t: 'Store and photo open 24 hours; the pharmacy counter keeps shorter daytime hours (its page shows today’s). 702-836-0820.',
+      links: [['Walk there', 'walk:Walgreens, 3025 S Las Vegas Blvd'], ['Store page', 'https://www.walgreens.com/locator/walgreens-3025+las+vegas+blvd+s-las+vegas-nv-89109/id=6167']],
+      rx: /^(pharmacy|pharmacies|pharmacist|drugstore|drugstores|drug store|drug stores|walgreens|cvs|prescription|prescriptions|rx|medicine|medicines|medication|medications|meds|advil|tylenol|ibuprofen|aspirin|allergy medicine|band aids?|bandaids?|first aid|toiletries|toothbrush|toothpaste|razor|razors|deodorant|sunscreen|contact solution|contact lens solution|diapers|baby formula|phone charger|chargers?|convenience store)$/,
+      tip: 'Nearest drugstore: Walgreens at Las Vegas Blvd and Convention Center Dr, open 24 hours (pharmacy daytime only).' },
+    { id: 'rx2', at: 'near', k: 'Walgreens · 2427 S Las Vegas Blvd', s: 'by SAHARA, about 0.5 mile north',
+      t: 'Store open 24 hours; the pharmacy counter is open in the daytime, Saturdays included. 702-545-9494.',
+      links: [['Walk there', 'walk:Walgreens, 2427 S Las Vegas Blvd'], ['Store page', 'https://www.walgreens.com/locator/walgreens-2427+s+las+vegas+blvd-las+vegas-nv-89104/id=12271']] },
+    { id: 'rx24', at: 'near', k: '24-hour pharmacy counter', s: 'Walgreens · 5011 E Sahara Ave, about 5 miles east',
+      t: 'The nearest Walgreens whose pharmacy is open around the clock.',
+      links: [['Drive there', 'map:Walgreens, 5011 E Sahara Ave'], ['Store page', 'https://www.walgreens.com/locator/walgreens-5011+e+sahara+ave-las+vegas-nv-89142/id=3844']],
+      rx: /^(24 ?(hour|hr|h)s? pharmacy|24 7 pharmacy|247 pharmacy|all night pharmacy|late night pharmacy|overnight pharmacy|pharmacy open now|open pharmacy)$/,
+      tip: 'Pharmacy open around the clock: Walgreens, 5011 E Sahara Ave, about 5 miles east.' },
+    { id: 'ship', at: 'near', k: 'FedEx Office · inside the Westgate', s: '3000 Paradise Rd, about half a mile',
+      t: 'Print, pack and ship, with Express and Ground drop-off; hours on its page.',
+      links: [['Walk there', 'walk:Westgate Las Vegas Resort, 3000 Paradise Rd'], ['Store page', 'https://local.fedex.com/en-us/nv/las-vegas/office-5711']],
+      rx: /^(fedex|fed ex|ups|usps|post office|post offices|mail|mailing|mail a letter|stamps|ship|shipping|ship a package|ship something|send a package|print|printing|printer|print something|boarding pass|print boarding pass|business center|kinkos|copies|fax)$/,
+      tip: 'Shipping and printing: FedEx Office inside the Westgate, 3000 Paradise Rd, about half a mile.' },
+    { id: 'gym', at: 'fb', k: 'Fitness Center', s: 'Level 2 · daily 5 AM – 7 PM',
+      t: 'Free morning group classes for hotel guests (stretch, recovery, strength): reserve at (702) 678-4410. Personal training and Pilates reformer by appointment.',
+      links: [['Page', FBP + '/wellness/fitness-center/']],
+      rx: /^(gym|gyms|the gym|fitness|fitness center|fitness centre|work ?out|workouts|exercise|weights|treadmill|peloton|trainer|personal trainer|personal training|pilates|yoga|stretch|stretching|fitness class|fitness classes|workout class|workout classes)$/,
+      tip: 'Gym: Fitness Center on Level 2, daily 5 AM – 7 PM; free morning group classes for hotel guests.' },
+    { id: 'spa', at: 'fb', k: 'Lapis Spa & Wellness', s: 'daily 9 AM – 7 PM',
+      t: 'Friday to Sunday for registered hotel guests only; open to the public Monday to Thursday.',
+      links: [['Page', FBP + '/wellness/lapis-spa-and-wellness/']] },
+    { id: 'nails', at: 'fb', k: 'Nail Lounge at Lapis', s: 'daily 9 AM – 7 PM',
+      t: 'Manicures and pedicures. 702-678-4300.', links: [['Page', FBP + '/wellness/nail-salon/']],
+      rx: /^(nails?|nail salon|nail salons|manicures?|pedicures?|mani pedi|mani|pedi|gel nails|nail spa)$/,
+      tip: 'Nails: the Nail Lounge at Lapis Spa, daily 9 AM – 7 PM, 702-678-4300.' },
+    { id: 'hair', at: 'fb', k: 'IGK Salon', s: 'Level 2 · Mon – Wed 11 AM – 7 PM, Thu – Sun 10 AM – 7 PM',
+      t: 'Cuts, color, blowouts, extensions, updos and makeup; women’s cuts from $200, men’s from $150, blowouts from $100. Call or text 702-678-4444 (#84444 from the room).',
+      links: [['Page', FBP + '/wellness/igk-salon/']],
+      rx: /^(hair|hair salon|hair salons|salon|salons|hairdresser|haircuts?|hair cuts?|blowouts?|blow outs?|blow ?dry|hair ?stylists?|stylists?|updos?|makeup|make up|makeup artists?|hair and makeup|barbers?|barber ?shops?)$/,
+      tip: 'Hair and makeup: IGK Salon on Level 2, 702-678-4444 (#84444 from the room).' },
+    { id: 'iv', at: 'fb', k: 'NutriDrip IV Drip Lounge', s: 'Level 2 · Mon – Thu 10 AM – 6 PM, Fri – Sun 9 AM – 7 PM',
+      t: 'Wellness and recovery IV drips (hangover, jet lag), also brought to the room. 702-678-3747.',
+      links: [['Page', FBP + '/wellness/nutridrip-iv-drip-lounge/']],
+      rx: /^(iv|i v|ivs|iv drips?|iv therapy|drips?|hangovers?|hung ?over|hangover cure|jet ?lag|hydration|nutridrip)$/,
+      tip: 'IV drips for hangovers or jet lag: NutriDrip on Level 2, or in the room, 702-678-3747.' },
+    { id: 'lost', at: 'fb', k: 'Lost & Found', s: 'online form on the FAQ page',
+      t: 'Or call 702-678-4460, ext. 84461. Found something? Hand it to the nearest Fontainebleau Security Officer.',
+      links: [['FAQ page', FBP + '/information/frequently-asked-questions/']],
+      rx: /^(lost and found|lost found|lost item|lost items|lost something|lost my (phone|wallet|bag|keys|id|purse|jacket)|left my (phone|wallet|bag|keys|id|purse|jacket)|lost phone|lost wallet)$/,
+      tip: 'Lost & Found: the online form on Fontainebleau’s FAQ page, or 702-678-4460 ext. 84461.' },
+    { id: 'deliv', at: 'fb', k: 'Food delivery (DoorDash, Uber Eats)', s: 'meet the driver',
+      t: 'The hotel does not accept or hold third-party deliveries: guests meet the driver at the elevator bank on the casino floor or in the front desk lobby. In-room dining is available.',
+      links: [['FAQ page', FBP + '/information/frequently-asked-questions/']],
+      rx: /^(doordash|door ?dash|uber ?eats|grubhub|postmates|food delivery|delivery|deliveries|deliver food|order food|order delivery)$/,
+      tip: 'Food delivery: guests meet the driver at the casino-floor elevator bank or the front desk lobby.' },
+    { id: 'pets', at: 'fb', k: 'Pets', s: 'service animals only',
+      t: 'Pets are not permitted in the resort; service animals are.', links: [['FAQ page', FBP + '/information/frequently-asked-questions/']],
+      rx: /^(pets?|dogs?|my dog|pet friendly|dog friendly|pets allowed|dogs allowed|pet policy|service animals?|service dogs?|emotional support (animal|dog)s?)$/,
+      tip: 'Pets are not permitted at Fontainebleau; service animals are.' },
+    { id: 'pool', at: 'fb', k: 'Pools in winter', s: 'one pool open for hotel guests',
+      t: 'The main pool areas closed for the season on Nov 1, 2026; one pool stays open year-round for registered hotel guests (where can change with weather or events).',
+      links: [['FAQ page', FBP + '/information/frequently-asked-questions/']] }];
+  BR.needFor = q => {
+    const s = BR.fold(String(q || '')).replace(/[’'‘`]/g, '').replace(/[^a-z0-9+ ]+/g, ' ').replace(/\b(where( is| s|s)?|is there|do you have|any|a|an|the|nearest|closest|near( here| by|by)?|close by|i need|we need|need|find|get)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    return s ? BR.NEEDS.find(n => n.rx && n.rx.test(s)) || null : null;
+  };
+  BR.goNeed = n => {
+    const el = document.getElementById('need-' + n.id) || document.getElementById('needs'); if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2600);
+    BR.toast(n.tip || n.k);
+  };
+  const needHref = u => u.indexOf('map:') === 0 ? route(u.slice(4)) : u.indexOf('walk:') === 0 ? route(u.slice(5), 'walking') : u;
   const toMi = (a, b) => {
     const r = x => x * Math.PI / 180, dLa = r(b[0] - a[0]), dLo = r(b[1] - a[1]);
     return 3958.8 * 2 * Math.asin(Math.sqrt(Math.sin(dLa / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLo / 2) ** 2));
@@ -364,8 +455,15 @@
         h.opts.map(x => '<li><b>' + esc(x.k) + '</b>' + (x.s ? ' · ' + esc(x.s) : '') + '<span class="gd-btns">' + x.links.map(l => ln(l[1], l[0], 'gd-btn')).join('') + '</span></li>').join('') + '</ul>' +
         (h.tip ? '<p class="fine">' + esc(h.tip) + '</p>' : '') + '<button type="button" class="gd-copy" data-gcopy="' + i + '">Copy for the guest</button></div>';
     };
+    const need = n => '<li id="need-' + n.id + '"><b>' + esc(n.k) + '</b>' + (n.s ? ' · ' + esc(n.s) : '') + '<span class="nd-t">' + esc(n.t) + '</span>' +
+      '<span class="gd-btns">' + n.links.map(l => ln(needHref(l[1]), l[0], 'gd-btn')).join('') + '</span></li>';
+    const needs = '<h3 class="gt-h" id="needs">Guest needs · health, errands and hotel services</h3><p class="fine">Read on each operator’s own page on ' +
+      esc(new Date(BR.NEEDS_CHECKED + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) +
+      '. Typing “pharmacy”, “gym”, “hangover” or “FedEx” in the search box jumps here.</p><div class="nd-grid">' +
+      '<div class="gt-card"><h3>Nearby</h3><ul class="nd-list">' + BR.NEEDS.filter(n => n.at === 'near').map(need).join('') + '</ul></div>' +
+      '<div class="gt-card"><h3>At Fontainebleau</h3><ul class="nd-list">' + BR.NEEDS.filter(n => n.at === 'fb').map(need).join('') + '</ul></div></div>';
     el.innerHTML = how + '<h3 class="gt-h">Where to? Every way to get there</h3><p class="fine">Miles are straight-line from Fontainebleau. ' +
-      '“Copy for the guest” puts every option and its link on the clipboard, ready to paste into a text or an email.</p><div class="gd-grid">' + BR.DEST.map(card).join('') + '</div>' +
+      '“Copy for the guest” puts every option and its link on the clipboard, ready to paste into a text or an email.</p><div class="gd-grid">' + BR.DEST.map(card).join('') + '</div>' + needs +
       '<div class="gt-grid"><div class="gt-card"><h3>Transit, airport &amp; roads</h3><ul class="gt-links">' +
       BR.LINKS.map(l => '<li>' + ln(l[1], l[0]) + '</li>').join('') + '</ul></div>' +
       '<div class="gt-card"><h3>Good to know at the desk</h3><ul class="gt-tips">' +

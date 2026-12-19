@@ -178,6 +178,27 @@
     [/^(drag|drag shows?|drag brunch)$/, ['drag$']],
     [/^(country|western|cowboy|rodeo)$/, ['country', 'western', 'cowboy', 'rodeo', 'nfr$']],
     [/^(edm|house music|techno|electronic)$/, ['edm$', 'house$', 'dj$', 'electronic']],
+    // real asks the listings have few or no words for: each keeps the raw word out (third field), so a near-spelled name
+    // ("Whitney" for whiskey, "SlotZilla" for slots, "Busy Boss" for bus tour) never answers them
+    [/^(whiske?ys?|whiskies|bourbons?|scotch|whiske?y bars?|bourbon bars?)$/, ['whiskey', 'whisky', 'bourbon'], 1],
+    [/^(sake|sake bars?)$/, ['sake$'], 1],
+    [/^(casinos?|gambl(e|ing)|blackjack|craps|roulette|baccarat|slots?|slot machines?|table games?|video poker|pai gow)$/, ['casino games', 'table games'], 1],
+    [/^(bikes?|biking|bicycles?|cycling|e ?bikes?|bike rentals?|bike tours?)$/, ['bike$', 'bikes$', 'bicycle', 'cycling', 'biking', 'e bike'], 1],
+    [/^(boats?|boating|boat tours?|boat rides?|kayaks?|kayaking|paddle ?board(ing)?|lake cruises?)$/, ['boat tour', 'boat ride', 'kayak', 'lake cruise', 'paddleboard', 'paddle board'], 1],
+    [/^(exotic cars?|supercars?|race cars?|drive a (ferrari|lamborghini|supercar)|ferrari|lamborghini|track driving|stock cars?|driving experiences?)$/, ['supercar', 'exotics racing', 'track driving', 'race car', 'stock car'], 1],
+    [/^(racing|races?|race track|racetrack|nascar|motorsports?|grand prix|speedway)$/, ['nascar', 'grand prix', 'speedway', 'racetrack', 'supercar', 'exotics racing', 'stock car'], 1],
+    [/^(zoos?|petting zoo|animals?|wildlife|aquariums?|sharks?|dolphins?|lions?|flamingos|penguins?)$/, ['aquarium', 'shark reef', 'wildlife', 'flamingos', 'zoo$'], 1],
+    [/^(hot ?pots?|shabu|shabu ?shabu)$/, ['hot pot', 'hotpot', 'shabu'], 1],
+    [/^(bus tours?|city tours?|sightseeing|sightseeing tours?|hop on hop off|big bus|night tours?|strip tours?)$/, ['sightseeing', 'city tour', 'night tour', 'big bus', 'bus tour', 'strip at night'], 1],
+    [/^(ghosts?|ghost tours?|haunted|haunted tours?|haunted houses?|paranormal|spooky)$/, ['haunted', 'paranormal', 'ghost', 'horror'], 1],
+    [/^(guns?|gun ranges?|shooting|shooting ranges?|machine guns?|firearms?)$/, ['shooting range', 'machine gun', 'guns$'], 1],
+    [/^(wine tasting|wine tastings|wineries|winery|vineyards?|sommelier)$/, ['wine']],
+    [/^(national parks?|zion|zion national park|bryce|bryce canyon|death valley|lake mead)$/, ['national park', 'lake mead', 'red rock', 'valley of fire', 'hoover dam'], 1],
+    [/^(volcano|mirage volcano|the mirage|mirage|secret garden)$/, ['volcano'], 1],
+    [/^(water ?parks?|water slides?|lazy rivers?|wet n wild|cowabunga( bay| canyon)?)$/, ['water park', 'lazy river', 'water slide'], 1],
+    [/^(mimosas?|bottomless mimosas|bottomless brunch|bloody marys?)$/, ['brunch']],
+    [/^(private dining|private rooms?|private dining rooms?|private party|private events?)$/, ['private dining', 'private room', 'group dining'], 1],
+    [/^(chihuly|glass ceiling|fiori di como)$/, ['chihuly', 'fiori di como'], 1],
   ];
   const QSTOP = new Set('a an the for in on at to of and or with best good great top some any place places spot spots something somewhere where what me find get want looking go eat eating drink drinking do things thing please is are there can i we'.split(' '));
   // Downtown Summerlin is a mall in Summerlin: it must not answer "downtown"
@@ -191,6 +212,9 @@
       idx.push({ type: 'Shows & events', ref: 'k:' + k, k, t: o.t, fb: !!o.fb, top: !!o.top, score: best.score, g: best.g, cat: o.cat,
         sub: BR.venueTxt(o) + ' · next ' + BR.fmtDay(o.d) + (occs.length > 1 ? ' · ' + occs.length + ' dates' : ''),
         hs: WORDS([o.t, (o.aka || []).join(' '), o.area === 'Downtown' ? 'downtown' : '', BR.catLabel(o.cat), SHOWY.has(o.cat) ? 'show' : '', o.ecat, (o.tags || []).join(' '), o.free ? 'free' : ''].join(' ')),
+        // the spelling fixer learns a show's own name only from shows that stay (the desk guide, residencies, 8+ dates): a one-night
+        // title is mostly people's names, and "whiskey" must never turn into "Whitney" or "chihuly" into "Chihuahuas"
+        vw: o.top || o.fb || occs.length >= 8 ? null : WORDS([BR.catLabel(o.cat), SHOWY.has(o.cat) ? 'show' : '', o.ecat, (o.tags || []).join(' '), o.free ? 'free' : ''].join(' ')),
         hay: WORDS([o.t, o.v, o.h, o.prop, o.area, BR.catLabel(o.cat), SHOWY.has(o.cat) ? 'show' : '', o.ecat, (o.tags || []).join(' '), (o.feat || []).join(' '),
           o.desc, vi.d, o.note, o.free ? 'free' : '', /18\+|21\+/.test(o.age || '') ? 'adults only' : '', walk(o.prop)].join(' ')) });
     });
@@ -239,7 +263,7 @@
   function vocab() {
     if (VOC && VOC.src === BR.sIdx) return VOC.m;
     const m = new Map(), add = s => String(s || '').split(' ').forEach(w => { if (w.length >= 3 && !/\d/.test(w)) m.set(w, (m.get(w) || 0) + 1); });
-    BR.sIdx.forEach(x => add(x.hs));
+    BR.sIdx.forEach(x => add(x.vw || x.hs));
     CONCEPTS.forEach(c => { add(WORDS(c[0].source.replace(/[\^$()?|*+.[\]\\]/g, ' '))); c[1].forEach(a => add(WORDS(a))); });
     VOC = { src: BR.sIdx, m }; return m;
   }
@@ -264,8 +288,10 @@
     let changed = false;
     const out = words.map(w => {
       if (w.length < 4 || V.has(w) || QSTOP.has(w)) return w;
-      const max = w.length >= 7 ? 2 : 1; let best = '', bd = max + 1, bf = 0;
-      V.forEach((f, v) => { const dd = dist(w, v, max); if (dd < bd || (dd === bd && f > bf)) { best = v; bd = dd; bf = f; } });
+      // one letter off up to 7 letters, two from 8 ("restaraunt"): two changes in a short word make a different word ("boat" is not "goat")
+      const max = w.length >= 8 ? 2 : 1; let best = '', bd = max + 1, bf = 0;
+      // and the first letter stays: a guest rarely mistypes it ("stroller" is not "roller", "biking" is not "hiking")
+      V.forEach((f, v) => { if (v[0] !== w[0]) return; const dd = dist(w, v, max); if (dd < bd || (dd === bd && f > bf)) { best = v; bd = dd; bf = f; } });
       if (best && bd <= max) { changed = true; return best; }
       if (w.length >= 6) {           // further off ("burlesk"): the most common word starting the same way
         const pre = w.slice(0, 5); let pb = '', pf = 0;
@@ -279,6 +305,7 @@
   function match(q, noFix) {
     const groups = parseQ(q); if (!groups.length) return [];
     const bare = s => BR.fold(s).replace(APOS, '').replace(/[^a-z0-9+]+/g, ' ').trim(), pb = bare(q);
+    const pq = pb.split(' ').filter(w => !QSTOP.has(w) || w === 'of').join(' '), multi = pq.indexOf(' ') > 0;
     const res = [];
     BR.sIdx.forEach(x => {
       let rel = 0;
@@ -288,14 +315,17 @@
       const t = bare(x.t);
       // a name typed in full or a whole word of it comes first ("ka" puts KÀ before Kaskade)
       x.sw = t === pb ? 3 : (' ' + t + ' ').includes(' ' + pb + ' ') ? 2 : t.startsWith(pb) ? 1 : 0;
+      // two or more words found together, in that order ("valley of fire"), before the same words found apart (Coachella Valley Firebirds)
+      x.ph = multi && x.hs.includes(' ' + pq) ? 1 : 0;
       x.rel = rel; res.push(x);
     });
     // a guest's word (steak, brunch) ranks by relevance, Fontainebleau first; a name ranks the names that match it first
     const qn = BR.fold(q).replace(APOS, '').replace(/[^a-z0-9+ ]+/g, ' ').trim(), isC = w => CONCEPTS.some(x => x[0].test(w));
     const concept = isC(qn) || qn.split(/\s+/).some(isC);
-    res.sort((a, b) => ((b.sw === 3) - (a.sw === 3)) || (concept ? 0 : ((b.sw >= 2) - (a.sw >= 2))) || (b.rel - a.rel) || (b.fb - a.fb) || (b.top - a.top) ||
+    res.sort((a, b) => ((b.sw === 3) - (a.sw === 3)) || (b.ph - a.ph) || (concept ? 0 : ((b.sw >= 2) - (a.sw >= 2))) || (b.rel - a.rel) || (b.fb - a.fb) || (b.top - a.top) ||
       (b.sw - a.sw) || ((b.score || 0) - (a.score || 0)) || a.t.localeCompare(b.t));
-    if (!res.length && !noFix) { const f = fixQ(q); if (f) { const r2 = match(f, true); r2.fixed = f; return r2; } }
+    // a fix that finds nothing either is never shown ("urgent care" is not "urgent cafe")
+    if (!res.length && !noFix) { const f = fixQ(q); if (f) { const r2 = match(f, true); if (r2.length) { r2.fixed = f; return r2; } } }
     return res;
   }
   BR.searchMatch = match;
@@ -325,7 +355,8 @@
     [/^(first time|first timers?|first time in vegas|first visit)$/, 'first-timer'], [/^(foodies?)$/, 'foodie'],
     [/^(lgbtq\+?|lgbt|gay|gay bars?|queer)$/, 'lgbtq'], [/^(wheelchair|wheelchairs|accessible|accessibility|mobility|disabled|handicap|handicapped|ada)$/, 'access'],
     [/^(seniors?|older guests?|elderly)$/, 'couple-older'], [/^(photo spots?|instagram|instagrammable|selfies?)$/, 'photo'],
-    [/^(thrills?|adrenaline|thrill seekers?)$/, 'thrill'], [/^(been before|something new|repeat guests?|regulars?)$/, 'veteran']];
+    [/^(thrills?|adrenaline|thrill seekers?)$/, 'thrill'], [/^(been before|something new|repeat guests?|regulars?)$/, 'veteran'],
+    [/^(teens?|teenagers?|tweens?|teen friendly|for teens|for teenagers|with teens|with teenagers)$/, 'family']];
   const inStay = x => { if (!x.k) return false; const F = BR.F; return (BR.byKey.get(x.k) || []).some(o => o.d >= F.from && o.d <= F.to); };
   // "open now", "what's open", "restaurants open now" ask for the Open now list ("open" alone and "now open" stay searches for new openings)
   const OPEN_Q = /^(?:(?:what['’]?s|whats|what is|who['’]?s|anything|places?|restaurants?|food|bars?|kitchens?)\s+)?open(?:\s+right)?\s+now\??$|^(?:what['’]?s|whats|what is|who['’]?s|anything)\s+open\??$/i;
@@ -334,6 +365,8 @@
     if (!q.trim()) { showQuick(); return; }
     if (OPEN_Q.test(q.trim())) { box.innerHTML = '<button type="button" class="qall" data-find="@open">' + BR.icon('clock') + 'Open now: every place open this minute, Fontainebleau first<span>Enter</span></button>'; box.hidden = false; return; }
     if (GO_Q.test(q.trim())) { box.innerHTML = '<button type="button" class="qall" data-find="' + esc(q.trim()) + '">' + BR.icon('search') + esc((GO_TIP.find(x => x[0].test(BR.fold(q))) || [0, 'Getting Around: every way there, with maps and an Uber button'])[1]) + '<span>Enter</span></button>'; box.hidden = false; return; }
+    // "pharmacy", "gym", "hangover", "FedEx", "lost and found": that line of Guest needs (Getting Around)
+    { const nd = BR.needFor && BR.needFor(q); if (nd) { box.innerHTML = '<button type="button" class="qall" data-find="' + esc(q.trim()) + '">' + BR.icon('search') + esc(nd.tip) + '<span>Enter</span></button>'; box.hidden = false; return; } }
     { const gq = BR.fold(q).replace(/[’']/g, '').replace(/[^a-z0-9+ ]+/g, ' ').trim(), gw = GUEST_Q.find(x => x[0].test(gq));
       if (gw) { box.innerHTML = '<button type="button" class="qall" data-find="@g:' + gw[1] + '">' + BR.icon('search') + 'Good for: ' + esc(BR.GUEST_LABEL[gw[1]] || gw[1]) + '<span>Enter</span></button>'; box.hidden = false; return; } }
     const dq = dayOf(q);
@@ -363,7 +396,8 @@
     if (nws.length) html += '<div class="qg"><div class="qg-h">In the Las Vegas news <span>' + nws.length + '</span></div>' + nws.map(n => '<a class="qr qn" href="' +
       esc(BR.safeUrl(n.u)) + '" target="_blank" rel="noopener noreferrer"><b>' + (n.fb ? BR.icon('star') + ' ' : '') + esc(n.t) + '</b><span>' + esc((n.s || '') +
       (n.tab ? ' · ' + n.tab : '')) + '</span></a>').join('') + '</div>';
-    box.innerHTML = html || '<div class="qnone">No matches for “' + esc(q) + '”. Try one word: steak, brunch, burlesque, kids, rooftop, museum…</div>';
+    // nothing listed: a dated desk note may still answer it ("volcano": the Mirage closed in 2024)
+    box.innerHTML = html || ((BR.deskNote && BR.deskNote(q)) || '') + '<div class="qnone">No matches for “' + esc(q) + '”. Try one word: steak, brunch, burlesque, kids, rooftop, museum…</div>';
     box.hidden = false;
   }
   // "comedy tonight", "magic tomorrow": the day word picks the date, the rest is what the guest wants
@@ -386,6 +420,7 @@
     // "open now", "what's open", "restaurants open now": the Open now list ("open" alone and "now open" stay searches for new openings)
     if (OPEN_Q.test(q)) { $('#q').value = ''; BR.openNowSheet(); return; }
     if (GO_Q.test(q)) { $('#q').value = ''; BR.goGetting(q); return; }
+    { const nd = BR.needFor && BR.needFor(q); if (nd) { $('#q').value = ''; BR.goNeed(nd); return; } }
     { const gq = BR.fold(q).replace(/[’']/g, '').replace(/[^a-z0-9+ ]+/g, ' ').trim(), gw = GUEST_Q.find(x => x[0].test(gq)); if (gw && q.indexOf('@g:') !== 0) { BR.find('@g:' + gw[1]); return; } }
     const guest = q.indexOf('@g:') === 0 ? q.slice(3) : '';
     let label = guest ? (BR.GUEST_LABEL[guest] || guest) : q;
