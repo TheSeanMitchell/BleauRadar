@@ -187,6 +187,8 @@ body.booting .sec, body.booting .half { display: none; }
 .b-new { background: var(--blue-soft); color: var(--blue); }
 .b-buzz { background: #FDECEA; color: var(--hot); }
 .b-adult { background: var(--adult); color: #fff; }
+.b-shut { background: #FBE9E7; color: #9A3412; }
+.m-shut { margin-top: 6px; font-weight: 700; color: #9A3412; }
 .b-tent { background: #fff; border-color: var(--line); color: var(--muted); }
 .b-free, .b-ver { background: #E7F4EC; color: var(--ok); }
 .b-cat, .b-tag { background: transparent; border-color: var(--line); color: var(--muted); font-weight: 700; }
