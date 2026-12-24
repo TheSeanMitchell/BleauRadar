@@ -25,7 +25,7 @@
    "The Collective",
    "And 7 more!"
   ],
-  "stations_checked": "2026-12-23",
+  "stations_checked": "2026-12-24",
   "fares": {
    "single": "$4.25",
    "round": "$7",
@@ -37,7 +37,7 @@
    "Encore",
    "Resorts World Las Vegas"
   ],
-  "fb_checked": "2026-12-23"
+  "fb_checked": "2026-12-24"
  },
  "mono": {
   "hours": [
@@ -60,6 +60,6 @@
    "day": "$15.50",
    "day_e": "$13.95"
   },
-  "checked": "2026-12-23"
+  "checked": "2026-12-24"
  }
 }
