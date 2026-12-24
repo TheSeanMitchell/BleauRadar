@@ -7,6 +7,7 @@ BleauRadar data bot - builds the live data behind the concierge site.
   data/news.json     Las Vegas-only news, Fontainebleau first
   data/health.json   how the last build went, source by source
   data/seen.json     when each event was first seen (drives "Just announced")
+  data/newscheck.json  where each Google News story really leads and the date its own page gives
 
 It reuses Party Portal's proven Las Vegas scrapers: ppengine.py is Party Portal's bot.py, unchanged.
 Standard library only (Python 3.8+). Nothing is ever invented: when a source fails, the last good file stays.
@@ -18,6 +19,8 @@ import os
 import re
 import sys
 import base64
+import email.utils
+import hashlib
 import json
 import time
 import html as htmllib
@@ -1540,46 +1543,25 @@ NEWS_QUERIES = [
     ("Things to do", '"Las Vegas" ("things to do" OR "this weekend")', False),
     ("Sports", '"Las Vegas" (Raiders OR "Golden Knights" OR Aces OR UFC OR boxing OR NFR OR "Las Vegas Bowl" OR "Grand Prix")', False),
     ("Travel", '"Harry Reid" airport OR LVCVA OR "Las Vegas Convention Center" OR "Las Vegas" tourism', False),
-    # local guides with no working feed of their own, read through Google News (Audit #001, 17 Dec 2026)
-    ("Visit Las Vegas", 'site:visitlasvegas.com', True),
+    # local guides with no working feed of their own, read through Google News (Audit #001, 17 Dec 2026). Newsrooms
+    # with a feed of their own are read only through it (23 Dec 2026): Google re-dated their old stories as new.
     ("Las Vegas Advisor", 'site:lasvegasadvisor.com', True),
     ("Las Vegas Magazine", 'site:lasvegasmagazine.com', True),
     ("vegaslocal.com", 'site:vegaslocal.com', True),
     ("Billboard", 'site:billboard.com "Las Vegas"', False),
     ("Variety", 'site:variety.com "Las Vegas"', False),
-    ("Pollstar", 'site:pollstar.com "Las Vegas"', False),
-    ("TicketNews", 'site:ticketnews.com "Las Vegas"', False),
-    ("Casino.org", 'site:casino.org "Las Vegas"', False),
-    ("CDC Gaming", 'site:cdcgaming.com "Las Vegas"', False),
     ("Travel Weekly", 'site:travelweekly.com "Las Vegas"', False),
     ("Robb Report", 'site:robbreport.com "Las Vegas"', False),
-    ("Eater Vegas", 'site:vegas.eater.com', True),
-    ("Vital Vegas", 'site:vitalvegas.com', True),
-    ("Review-Journal", 'site:reviewjournal.com (entertainment OR casino OR restaurant OR show OR residency OR nightlife OR Strip)', True),
-    ("Las Vegas Sun", 'site:lasvegassun.com (entertainment OR casino OR restaurant OR show OR Strip)', True),
-    ("Las Vegas Weekly", 'site:lasvegasweekly.com', True),
-    ("Las Vegas Magazine", 'site:lasvegasmagazine.com', True),
-    ("Spotlight Vegas", 'site:spotlight.vegas', True),
-    ("Las Vegas Advisor", 'site:lasvegasadvisor.com', True),
-    ("News 3", 'site:news3lv.com (entertainment OR restaurant OR casino OR Strip OR events OR "things to do")', True),
-    ("FOX5", 'site:fox5vegas.com (entertainment OR restaurant OR casino OR Strip OR events)', True),
-    ("8 News Now", 'site:8newsnow.com (entertainment OR restaurant OR casino OR Strip OR events)', True),
-    ("KTNV", 'site:ktnv.com (entertainment OR restaurant OR casino OR Strip OR events)', True),
     # the desk's list of local sites (13 Dec 2026): those with no feed of their own are read through Google News
     ("Eater", 'site:eater.com "Las Vegas"', False),
     ("KNPR", 'site:knpr.org (Las Vegas OR Strip OR casino OR restaurant OR show OR events)', True),
-    ("Desert Companion", 'site:knpr.org "Desert Companion"', True),
-    ("Neon (Review-Journal)", 'site:reviewjournal.com/entertainment', True),
     ("Vegas Magazine", 'site:vegasmagazine.com', True),
-    ("VegasNews.com", 'site:vegasnews.com', True),
-    ("Nevada Independent", 'site:thenevadaindependent.com "Las Vegas" (Strip OR casino OR tourism OR resort OR stadium)', False),
     ("BroadwayWorld", 'site:broadwayworld.com "Las Vegas"', False),
     ("Thrillist", 'site:thrillist.com "Las Vegas"', False),
     ("Travel + Leisure", 'site:travelandleisure.com "Las Vegas"', False),
     ("Conde Nast Traveler", 'site:cntraveler.com "Las Vegas"', False),
     ("Visit Las Vegas", 'site:visitlasvegas.com OR site:lvcva.com', True),
     ("World Casino Directory", 'site:worldcasinodirectory.com "Las Vegas"', False),
-    ("Electronic Vegas", 'site:electronic.vegas', True),
     ("Las Vegas Locally", 'site:lasvegaslocally.com', True),
     ("Fremont Street", '"Fremont Street Experience" OR "Downtown Las Vegas" (concert OR event OR opens OR festival)', False),
     # 13 Dec 2026: what guests ask about before the papers catch up - deals and hotel offers, pop-ups, club nights,
@@ -1597,13 +1579,14 @@ NEWS_QUERIES = [
 # Local newsrooms' own feeds: every story, not only what Google News picks (label, RSS address, local outlet?)
 NEWS_FEEDS = [
     ("Las Vegas Sun", "https://lasvegassun.com/feeds/headlines/all/", True),
-    ("FOX5 Las Vegas", "https://www.fox5vegas.com/arc/outboundfeeds/rss/?outputType=xml", True),
+    ("FOX5 Las Vegas", "https://www.fox5vegas.com/arc/outboundfeeds/rss/?outputType=xml&size=50", True),
     ("8 News Now", "https://www.8newsnow.com/feed/", True),
-    ("KTNV", "https://www.ktnv.com/index.rss", True),
+    ("KTNV", "https://www.ktnv.com/news.rss", True),           # 23 Dec 2026: index.rss held only 3 stories
     ("Vital Vegas", "https://www.casino.org/vitalvegas/feed/", True),
     ("Casino.org", "https://www.casino.org/news/feed/", False),
     # each checked 13 Dec 2026 to answer with fresh stories
     ("News 3 Las Vegas", "https://news3lv.com/news/local.rss", True),
+    ("News 3 Las Vegas", "https://news3lv.com/news/entertainment.rss", True),
     ("Top of Las Vegas", "https://topoflasvegas.com/feed/", True),            # restaurant and show openings and closings
     ("VegasNews.com", "https://www.vegasnews.com/feed/", True),
     ("Las Vegas Then and Now", "https://lasvegasthenandnow.com/feed/", True),
@@ -1628,6 +1611,15 @@ NEWS_FEEDS = [
     ("CDC Gaming", "https://cdcgaming.com/feed/", False),                                  # casino business (Vegas stories only)
     ("New Game Network", "https://newgamenetwork.com/feed/", False),
     ("The LINQ Promenade", "https://linqpromenade.com/events/feed/", True),              # its restaurants' holiday menus and specials
+    # 23 Dec 2026: the newsrooms' fuller section feeds, and the ticket papers read from their own feeds (each checked
+    # to answer with this week's stories, every one dated)
+    ("8 News Now", "https://www.8newsnow.com/news/local-news/feed/", True),
+    ("8 News Now", "https://www.8newsnow.com/entertainment/feed/", True),
+    ("Review-Journal", "https://www.reviewjournal.com/local/feed/", True),
+    ("Review-Journal", "https://www.reviewjournal.com/business/casinos-gaming/feed/", True),
+    ("Las Vegas Sun", "https://lasvegassun.com/feeds/headlines/business/", True),
+    ("TicketNews", "https://www.ticketnews.com/feed/", False),
+    ("Pollstar", "https://news.pollstar.com/feed/", False),
 ]
 SPANISH = set("un una en el los del para con que por inaugura celebra anuncia nuevo nueva est\u00e1 m\u00e1s a\u00f1o".split())
 
@@ -1718,7 +1710,7 @@ NEWS_STOP = set(("the a an and or of to in for on at with from by is are was be 
 NEWS_JUNK = re.compile(r"ticket . hotel packages|\bsearch results\b|\| news, weather, sports|topic chip|las vegas trail|santa rosa county|navarre|"
                        r"las vegas,? (?:new mexico|nm)\b|\blas vegas (?:nm|n\.m\.)", re.I)
 NEWS_SKIP_SRC = re.compile(r"wisevoter|hoodline|deeparrival|rus tourism|travelhost|newsbreak|bvm sports|a to z sports|"
-                           r"knowledia|newsbytes|headtopics|biztoc", re.I)
+                           r"knowledia|newsbytes|headtopics|biztoc|britannica|wikipedia|tripadvisor|upgraded points|yelp", re.I)
 _WD = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 _MON = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
 _WDATE_RX = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday),? (jan|feb|mar|apr|may|jun|jul|aug|"
@@ -1757,45 +1749,249 @@ def _sig(title):
     return set(w for w in re.findall(r"[a-z0-9']+", title.lower()) if len(w) > 2 and w not in NEWS_STOP)
 
 
+# Google News re-dates old pages from some newsrooms: on 23 Dec 2026, 38 of the 50 News 3 (KSNV) stories and 30 of
+# the 33 TicketNews stories it gave as this week's were months old (the oldest a year), and so were an F1 piece from
+# June, a 2020 airport-lounge list and a 2018 KTNV story. The newsrooms' own feeds date every story truly. So a Google
+# result from a newsroom read through its own feed is dropped (that feed has its new stories), and every other Google
+# result is opened once and kept only when the publisher's own page dates it within the week.
+OWN_FEED_SITES = re.compile(
+    r"(?:^|\.)(?:news3lv\.com|ksnv\.com|ktnv\.com|8newsnow\.com|fox5vegas\.com|reviewjournal\.com|lasvegassun\.com|"
+    r"lasvegasweekly\.com|casino\.org|vitalvegas\.com|vegas\.eater\.com|topoflasvegas\.com|vegasnews\.com|"
+    r"lasvegasthenandnow\.com|vegasadvantage\.com|electronic\.vegas|thenevadaindependent\.com|nevadacurrent\.com|"
+    r"spotlight\.vegas|cdcgaming\.com|newgamenetwork\.com|linqpromenade\.com|ticketnews\.com|pollstar\.com)$", re.I)
+# the same newsrooms by the names Google gives them (a story kept from an earlier run carries no address of its source)
+OWN_FEED_NAMES = re.compile(r"\b(?:KSNV|News 3 Las Vegas|KTNV|KLAS|8 News Now|FOX5 (?:Las )?Vegas|FOX 5 Las Vegas|"
+                            r"Review-Journal|Las Vegas Sun|Las Vegas Weekly|VegasInc|Casino\.org|Vital Vegas|Eater Vegas|"
+                            r"Top of Las Vegas|VegasNews|Las Vegas Then and Now|Vegas Advantage|Electronic Vegas|"
+                            r"Nevada Independent|Nevada Current|Spotlight Vegas|CDC Gaming|New Game Network|TicketNews|"
+                            r"Pollstar)\b|news3lv|ktnv\.com|8newsnow|fox5vegas|reviewjournal|lasvegassun", re.I)
+# reference and booking pages that Google re-dates: never news
+EVERGREEN_SITES = re.compile(r"(?:^|\.)(?:britannica\.com|wikipedia\.org|tripadvisor\.[a-z.]+|yelp\.com|expedia\.com|"
+                             r"booking\.com|hotels\.com|kayak\.com|lonelyplanet\.com|frommers\.com|fodors\.com|"
+                             r"upgradedpoints\.com)$", re.I)
+NEWS_CHECK_FILE = "newscheck.json"
+NEWS_CHECK = {}       # Google News link (hashed) -> [publisher's address, publish time (0 = its page gave none), first seen]
+NEWS_CHECK_MAX = 300  # links opened in one run; the rest wait for the next run
+_GN_ID_RX = re.compile(r"news\.google\.com/(?:rss/)?articles/([A-Za-z0-9_-]{20,})")
+_PUB_RX = [
+    re.compile(r"<meta[^>]+(?:property|name|itemprop)=[\"'](?:article:published_time|og:published_time|datePublished|"
+               r"pubdate|publishdate|publish-date|parsely-pub-date|sailthru\.date|dc\.date\.issued|date)[\"'][^>]*?"
+               r"content=[\"']([^\"']+)", re.I),
+    re.compile(r"<meta[^>]+content=[\"']([^\"']+)[\"'][^>]*(?:property|name|itemprop)=[\"'](?:article:published_time|"
+               r"og:published_time|datePublished|pubdate|publishdate|parsely-pub-date)[\"']", re.I),
+    re.compile(r"\"datePublished\"\s*:\s*\"([^\"]+)\""),
+    re.compile(r"<time[^>]+datetime=[\"']([^\"']+)", re.I),
+]
+_URL_DATE_RX = re.compile(r"/(20\d\d)[/-](\d\d)[/-](\d\d)(?:/|-|$)|[/_-](20\d\d)(\d\d)(\d\d)(?:[/_.-]|$)")
+
+
+def _host(u):
+    return re.sub(r"^www\.", "", urllib.parse.urlparse(u or "").netloc.lower())
+
+
+def _nk(gid):
+    return hashlib.sha1(gid.encode()).hexdigest()[:16]
+
+
+def _get_text(url, data=None, headers=None, limit=600000):
+    h = {"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9"}
+    h.update(headers or {})
+    for attempt in range(3):          # Google answers a burst with 429: wait, then ask again
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=h), timeout=25) as r:
+                return r.geturl(), (r.read(limit) if limit else r.read()).decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or attempt == 2:
+                raise
+            time.sleep((4, 10)[attempt])
+
+
+def _when(s):
+    """A date as pages write it (ISO 8601 or e-mail style) -> Unix time, or 0."""
+    s = (s or "").strip()
+    try:
+        d = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return int((d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp())
+    except ValueError:
+        pass
+    try:
+        return int(email.utils.parsedate_to_datetime(s).timestamp())
+    except (TypeError, ValueError, IndexError):
+        pass
+    m = re.match(r"(20\d\d)-(\d\d)-(\d\d)", s)
+    if m:
+        try:
+            return int(datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), tzinfo=timezone.utc).timestamp())
+        except ValueError:
+            pass
+    return 0
+
+
+def _gn_resolve(gid):
+    """The publisher's own address behind a Google News link. Google's article page carries a signature that its own
+    batchexecute call turns into the address (the way news.google.com opens a story); older links hold it plainly."""
+    try:
+        raw = base64.urlsafe_b64decode(gid + "=" * (-len(gid) % 4))
+        i = raw.find(b"http")
+        if i >= 0 and b"AU_yqL" not in raw:
+            return re.split(rb"[\x00-\x1f\x7f-\xff]", raw[i:])[0].decode("ascii", "replace")
+    except (ValueError, TypeError):
+        pass
+    _u, page = _get_text("https://news.google.com/rss/articles/%s?oc=5" % gid, limit=0)
+    sg, ts = re.search(r'data-n-a-sg="([^"]+)"', page), re.search(r'data-n-a-ts="([^"]+)"', page)
+    if not (sg and ts):
+        return ""
+    inner = ('["garturlreq",[["X","X",["X","X"],null,null,1,1,"US:en",null,1,null,null,null,null,null,0,1],'
+             '"X","X",1,[1,1,1],1,1,null,0,0,null,0],"%s",%s,"%s"]' % (gid, ts.group(1), sg.group(1)))
+    body = "f.req=" + urllib.parse.quote(json.dumps([[["Fbv4je", inner, None, "generic"]]]))
+    _u, resp = _get_text("https://news.google.com/_/DotsSplashUi/data/batchexecute", data=body.encode(),
+                         headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"})
+    real = json.loads(json.loads(resp.split("\n\n")[1])[0][2])[1]
+    return real if isinstance(real, str) and real.startswith("http") else ""
+
+
+def _page_pub(url):
+    """When the publisher's own page says the story came out (article meta, JSON-LD or <time>), else the date in
+    its address; 0 when the page gives none or turns the reader away."""
+    try:
+        final, text = _get_text(url)
+    except Exception:
+        final, text = url, ""
+    for rx in _PUB_RX:
+        m = rx.search(text)
+        if m:
+            ts = _when(htmllib.unescape(m.group(1)))
+            if ts:
+                return ts
+    m = _URL_DATE_RX.search(final) or _URL_DATE_RX.search(url)
+    if m:
+        g = [x for x in m.groups() if x]
+        try:
+            return int(datetime(int(g[0]), int(g[1]), int(g[2]), tzinfo=timezone.utc).timestamp())
+        except ValueError:
+            pass
+    return 0
+
+
+def _gn_check(gid):
+    """[publisher's address, publish time, first seen] for one Google News link, or None when Google would not say."""
+    try:
+        real = _gn_resolve(gid)
+    except Exception:
+        return None
+    return [real, _page_pub(real), NOW] if real else None
+
+
+def save_news_check():
+    """newscheck.json: one link per line, kept 14 days after it was first seen."""
+    keep = {k: v for k, v in NEWS_CHECK.items() if isinstance(v, list) and len(v) == 3 and v[2] >= NOW - 14 * 86400}
+    path = os.path.join(DATA, NEWS_CHECK_FILE)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        f.write('{"at":%d,"links":{\n' % NOW + ",\n".join(
+            json.dumps(k) + ":" + json.dumps(v, ensure_ascii=False) for k, v in sorted(keep.items())) + "\n}}\n")
+    os.replace(path + ".tmp", path)
+
+
 def vegas_news(prior_items):
     raw = []
 
     def run(q):
         label, query, local = q
-        items = pp._fetch_rss(label, query if query.startswith("http") else gn(query))
-        return [(ts, t, l, s, local, label) for ts, t, l, s, _dom, _n in items]
+        # undated=0: a story whose feed gives no readable date is never taken as new
+        items = pp._fetch_rss(label, query if query.startswith("http") else gn(query), undated=0)
+        return [(ts, t, l, s, local, d or _host(l)) for ts, t, l, s, d, _n in items]
     with ThreadPoolExecutor(max_workers=6) as ex:
         for res in ex.map(run, NEWS_QUERIES + NEWS_FEEDS):
             raw.extend(res)
     STATS["news raw"] = len(raw)
     cutoff = NOW - 7 * 86400
-    kept, sigs, why = [], [], {}
-    cand = [(ts, t, l, s, local) for ts, t, l, s, local, _lab in raw if ts >= cutoff]
+    why = {}
+
+    def drop(k):
+        why[k] = why.get(k, 0) + 1
+    cand = [r for r in raw if r[0] >= cutoff]
     for it in prior_items or []:
         if it.get("ts", 0) >= cutoff:
-            cand.append((it["ts"], it["t"], it["u"], it.get("s", ""), it.get("local", False)))
-    cand.sort(key=lambda x: -x[0])
-    for ts, title, link, src, local in cand:
+            cand.append((it["ts"], it["t"], it["u"], it.get("s", ""), it.get("local", False), it.get("d", "")))
+    # 1 . the quick checks, on every story
+    passed = []
+    for ts, title, link, src, local, dom in cand:
         t = pp.strip_source(htmllib.unescape(title or "")).strip()
         if len(t) < 24:
             continue
         if _stale(t) or NEWS_SKIP_SRC.search(src or "") or NEWS_JUNK.search(t):
-            why["stale or copy site"] = why.get("stale or copy site", 0) + 1
+            drop("stale or copy site")
             continue
         fb = bool(TAB_RULES[0][1].search(t))
         if not fb:
             if pp.why_promo(t, src or ""):
-                why["promo"] = why.get("promo", 0) + 1
+                drop("promo")
                 continue
             if _spam(t) or OFFTOPIC_RX.search(t) or AWAY_RX.search(t) or sum(w in SPANISH for w in re.findall(r"[a-z\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1]+", t.lower())) >= 2:
-                why["off-topic"] = why.get("off-topic", 0) + 1
+                drop("off-topic")
                 continue
             if not VEGAS_STRICT.search(t) and not (local and VENUE_RX.search(t)):
-                why["not Vegas"] = why.get("not Vegas", 0) + 1
+                drop("not Vegas")
                 continue
             if not TOPIC_RX.search(t) and not VENUE_RX.search(t):
-                why["not a concierge topic"] = why.get("not a concierge topic", 0) + 1
+                drop("not a concierge topic")
                 continue
+        g = _GN_ID_RX.search(link or "")
+        if g and (OWN_FEED_SITES.search(dom or "") or OWN_FEED_NAMES.search(src or "")):
+            drop("Google copy of a newsroom read from its own feed")
+            continue
+        passed.append((ts, t, link, src, local, dom, g.group(1) if g else "", fb))
+    # 2 . every Google result is opened once (remembered in newscheck.json) and dated by the publisher's own page
+    todo, seen_k = [], set()
+    for p in passed:
+        if p[6]:
+            k = _nk(p[6])
+            if k not in NEWS_CHECK and k not in seen_k:
+                seen_k.add(k)
+                todo.append(p[6])
+    opened = 0
+    if todo:
+        t_end = time.time() + 300
+
+        def check(gid):
+            return gid, (_gn_check(gid) if time.time() < t_end else None)
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            for gid, res in ex.map(check, todo[:NEWS_CHECK_MAX]):
+                if res:
+                    NEWS_CHECK[_nk(gid)] = res
+                    opened += 1
+    STATS["news dated by their own pages"] = {"opened": opened, "not answered": len(todo) - opened,
+                                              "remembered": len(NEWS_CHECK)}
+    final = []
+    for ts, t, link, src, local, dom, gid, fb in passed:
+        if gid:
+            c = NEWS_CHECK.get(_nk(gid))
+            if c:
+                real, pub, first = c
+                rdom = _host(real)
+                if OWN_FEED_SITES.search(rdom):
+                    drop("Google copy of a newsroom read from its own feed")
+                    continue
+                if EVERGREEN_SITES.search(rdom):
+                    drop("reference page, not news")
+                    continue
+                if pub:
+                    if pub < cutoff:
+                        drop("old story (its own page's date)")
+                        continue
+                    ts = min(pub, NOW)
+                elif ts < NOW - 2 * 86400 or first < NOW - 3 * 86400:
+                    drop("date not confirmed")
+                    continue
+                link, dom = real, rdom
+            else:                    # Google would not say where it leads: asked again next run, never shown unchecked
+                drop("date not confirmed")
+                continue
+        final.append((ts, t, link, src, local, dom, fb))
+    final.sort(key=lambda x: -x[0])
+    # 3 . one card per story, sorted into the desk's tabs
+    kept, sigs = [], []
+    for ts, t, link, src, local, dom, fb in final:
         tab = next((name for name, rx in TAB_RULES if rx.search(t)), "More Vegas")
         s = _sig(t)
         nm = _names(t) if tab == "Trending Online" else set()
@@ -1811,6 +2007,8 @@ def vegas_news(prior_items):
         if tab == "Openings & Closings" and re.search(r"registration|deadline|applications?|voting|nominations?|entries|polls?", t, re.I):
             tab = "More Vegas"        # "Early bird registration closes Dec 25" is not a closing
         item = {"t": t, "u": link, "s": src, "ts": int(ts), "tab": tab}
+        if dom and dom != "news.google.com":
+            item["d"] = dom
         if fb:
             item["fb"] = 1
         if local:
@@ -2048,6 +2246,7 @@ def main():
     os.makedirs(DATA, exist_ok=True)
     prior_ev = load_json("events.json", {})
     prior_news = load_json("news.json", {})
+    NEWS_CHECK.update((load_json(NEWS_CHECK_FILE, {}) or {}).get("links") or {})
     seen = load_json("seen.json", {})
     cvc = load_json(CV_CACHE_FILE, {})
     # a deep read the site turned away is tried again only after the same wait, the last good cache serving meanwhile
@@ -2151,6 +2350,7 @@ def main():
     allsale.sort(key=lambda a: a["onsale_ts"])
 
     news = safe("news", lambda: vegas_news((prior_news or {}).get("items") or []), [])
+    safe("news check file", save_news_check, None)
     trends = safe("trends", nv_trends, [])
     offers = safe("offers", fb_offers, [])
     STATS["buzz marks"] = buzz_marks(events, news or (prior_news or {}).get("items") or [])

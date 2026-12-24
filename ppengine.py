@@ -678,7 +678,7 @@ CULTURE_SOURCES = [(n, u) for n, u, _h in NEWS_SOURCES]   # (kept for the 2.x te
 SOURCE_HOME = {n: h for n, _u, h in NEWS_SOURCES}
 
 # ───────────────────────── FETCH + PARSE ───────────────────────────
-def _fetch_rss(name, url):
+def _fetch_rss(name, url, undated=None):
     headers = {"User-Agent": "Mozilla/5.0 (compatible; PartyPortalBot/3.0)",
                "Accept": "application/rss+xml, application/xml, text/xml"}
     try:
@@ -722,8 +722,14 @@ def _fetch_rss(name, url):
                         break
                     except ValueError:
                         pass
-            if not ts:
-                ts = int(time.time()) - 3600
+            if not ts and p_el is not None and p_el.text:
+                try:                                   # BleauRadar: zone names (PST, EST) and other e-mail dates
+                    from email.utils import parsedate_to_datetime
+                    ts = int(parsedate_to_datetime(p_el.text.strip()).timestamp())
+                except (TypeError, ValueError, IndexError):
+                    pass
+            if not ts:                                 # undated: BleauRadar's news passes 0, never "an hour ago"
+                ts = int(time.time()) - 3600 if undated is None else undated
             out.append((ts, title, link, src, domain, name))
         A = "{http://www.w3.org/2005/Atom}"
         for ent in root.iter(A + "entry"):            # Atom feeds (Eater Vegas)
@@ -739,7 +745,7 @@ def _fetch_rss(name, url):
                     break
                 except ValueError:
                     pass
-            out.append((ts or int(time.time()) - 3600, title, link, name, "", name))
+            out.append((ts or (int(time.time()) - 3600 if undated is None else undated), title, link, name, "", name))
         return out
     except Exception as e:
         print(f"  [WARN] {name}: {e}")

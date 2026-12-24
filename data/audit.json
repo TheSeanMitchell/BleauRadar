@@ -1,15 +1,37 @@
 {
- "at": "2026-12-21",
- "seconds": 160,
+ "at": "2026-12-24",
+ "seconds": 133,
  "counts": {
-  "events": 9996,
-  "venues": 371,
+  "events": 10149,
+  "venues": 405,
   "dining": 188,
   "attractions": 84,
-  "links_checked": 359,
-  "ok": 323
+  "links_checked": 488,
+  "ok": 454
  },
- "broken": [],
+ "broken": [
+  {
+   "url": "https://mgmgrand.mgmresorts.com/en/restaurants/latelier-joel-robuchon-french-restaurant.html",
+   "why": "[WinError 10054] An existing connection was forcibly closed by the rem",
+   "used_by": [
+    "L'Atelier de Joël Robuchon · dining (site)"
+   ]
+  },
+  {
+   "url": "https://mgmgrand.mgmresorts.com/en/restaurants/hakkasan.html",
+   "why": "[WinError 10054] An existing connection was forcibly closed by the rem",
+   "used_by": [
+    "Hakkasan Restaurant · dining (site)"
+   ]
+  },
+  {
+   "url": "https://excalibur.mgmresorts.com/en/restaurants/buca-di-beppo.html",
+   "why": "[WinError 10054] An existing connection was forcibly closed by the rem",
+   "used_by": [
+    "Buca di Beppo · dining (site)"
+   ]
+  }
+ ],
  "blocked": [
   {
    "url": "https://bellagio.mgmresorts.com/en/restaurants/prime-steakhouse.html",
@@ -61,20 +83,6 @@
    ]
   },
   {
-   "url": "https://mgmgrand.mgmresorts.com/en/restaurants/latelier-joel-robuchon-french-restaurant.html",
-   "why": "The read operation timed out",
-   "used_by": [
-    "L'Atelier de Joël Robuchon · dining (site)"
-   ]
-  },
-  {
-   "url": "https://mgmgrand.mgmresorts.com/en/restaurants/hakkasan.html",
-   "why": "The read operation timed out",
-   "used_by": [
-    "Hakkasan Restaurant · dining (site)"
-   ]
-  },
-  {
    "url": "https://parkmgm.mgmresorts.com/en/restaurants/best-friend.html",
    "why": "The read operation timed out",
    "used_by": [
@@ -107,13 +115,6 @@
    "why": "The read operation timed out",
    "used_by": [
     "Petrossian Bar · dining (site)"
-   ]
-  },
-  {
-   "url": "https://www.circuscircus.com/the-steakhouse/",
-   "why": "The read operation timed out",
-   "used_by": [
-    "The Steak House at Circus Circus · dining (site)"
    ]
   },
   {
@@ -159,20 +160,6 @@
    ]
   },
   {
-   "url": "https://www.holsteinsburgers.com/",
-   "why": "403",
-   "used_by": [
-    "Holsteins Shakes & Buns · dining (site)"
-   ]
-  },
-  {
-   "url": "https://www.holsteinsburgers.com/menu",
-   "why": "403",
-   "used_by": [
-    "Holsteins Shakes & Buns · dining (menu)"
-   ]
-  },
-  {
    "url": "https://luxor.mgmresorts.com/en/restaurants/public-house.html",
    "why": "The read operation timed out",
    "used_by": [
@@ -198,13 +185,6 @@
    "why": "The read operation timed out",
    "used_by": [
     "The Buffet at Excalibur · dining (site)"
-   ]
-  },
-  {
-   "url": "https://excalibur.mgmresorts.com/en/restaurants/buca-di-beppo.html",
-   "why": "The read operation timed out",
-   "used_by": [
-    "Buca di Beppo · dining (site)"
    ]
   },
   {
@@ -250,17 +230,24 @@
    ]
   },
   {
-   "url": "https://lasvegas.brooklynbowl.com/",
-   "why": "429",
+   "url": "https://www.simon.com/mall/the-forum-shops-at-caesars-palace",
+   "why": "307",
    "used_by": [
-    "Brooklyn Bowl · activity (site)"
+    "The Forum Shops at Caesars · activity (site)"
    ]
   },
   {
-   "url": "https://paniqescaperoom.com/las-vegas/en",
-   "why": "403",
+   "url": "https://www.premiumoutlets.com/outlet/las-vegas-north",
+   "why": "307",
    "used_by": [
-    "PanIQ Escape Room · activity (site)"
+    "Las Vegas North Premium Outlets · activity (site)"
+   ]
+  },
+  {
+   "url": "https://www.premiumoutlets.com/outlet/las-vegas-south",
+   "why": "307",
+   "used_by": [
+    "Las Vegas South Premium Outlets · activity (site)"
    ]
   }
  ],
@@ -270,17 +257,14 @@
   "Bardot Brasserie · ARIA",
   "Bavette's Steakhouse & Bar · Park MGM",
   "Best Friend · Park MGM",
-  "Border Grill · Mandalay Bay",
   "Buca di Beppo · Excalibur",
   "COTE Korean Steakhouse · The Venetian · Restaurant Row",
   "CUT by Wolfgang Puck · The Palazzo",
   "Café Americano · Caesars Palace",
   "Café Belle Madeleine · Paris Las Vegas",
-  "Carbone Riviera · Bellagio",
   "Dick's Last Resort · Excalibur",
   "Eataly · Park MGM",
   "Famous Foods Street Eats · Resorts World",
-  "Feng Dan · Fontainebleau",
   "GIADA · Vanderpump Hotel (formerly The Cromwell)",
   "Gallagher's Steakhouse · New York-New York",
   "Gordon Ramsay Burger · Flamingo",
@@ -302,13 +286,11 @@
   "Sanga · Spring Valley",
   "Secret Pizza · The Cosmopolitan",
   "Spago · Bellagio",
-  "StripSteak · Mandalay Bay",
   "The Buffet at Wynn · Wynn Las Vegas",
   "The Egg & I · Off-Strip",
   "Vic & Anthony's Steakhouse · Golden Nugget (Downtown)",
   "Wicked Spoon · The Cosmopolitan",
   "Win Kee HK BBQ & Noodle · Southwest Marketplace · S. Rainbow Blvd",
-  "Yardbird Table & Bar · The Venetian",
   "é by José Andrés · The Cosmopolitan"
  ],
  "no_site": [
@@ -346,9 +328,11 @@
  ],
  "thin_description": [],
  "sources_with_nothing": [
-  "left out by the word list"
+  "Fontainebleau calendar",
+  "fb offers"
  ],
  "bot_errors": {
+  "Fontainebleau calendar": "HTTP Error 404: Not Found",
   "LIV Las Vegas": "HTTP Error 403: Forbidden",
   "Club calendars": "HTTP Error 403: Forbidden"
  },

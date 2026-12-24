@@ -258,7 +258,24 @@
   };
   // a menu, not a home page: the restaurant's own menu page where it was found, otherwise a search that puts the menu first
   BR.menuHref = r => r.menu ? safeUrl(r.menu) : 'https://www.google.com/search?q=' + encodeURIComponent(r.n + ' ' + (r.h && r.h !== r.n && !/·/.test(r.h) ? r.h + ' ' : '') + 'Las Vegas menu');
-  const menuBtn = r => /restaurant|cafe|foodhall/.test(r.kind) || (r.kind === 'bar' && r.menu) ? ext(BR.menuHref(r), 'Menu', 'btn ghost menu', r.menu ? 'Open the menu' : 'Find the menu') : '';
+  // every menu the place lists on its own page (menus: [label, address, last day shown]): the card shows the meal-time
+  // ones (breakfast, brunch, lunch, dinner, late night...) and holiday menus until their day; the window shows them all
+  const MENU_TIME = ['Menu', 'Breakfast', 'Brunch', 'Lunch', 'Lunch specials', 'All day', 'Happy hour', 'Pre-show', 'Dinner', 'Late night'];
+  const MENU_SEASON = ['Christmas', 'New Year\u2019s Eve', 'New Year\'s Eve', 'Holiday'];
+  BR.menuRows = r => (Array.isArray(r.menus) ? r.menus : []).filter(m => Array.isArray(m) && m[1] && (!m[2] || BR.today() <= m[2]));
+  const menuBtn = (r, all) => {
+    if (!(/restaurant|cafe|foodhall/.test(r.kind) || r.menu || (r.menus && r.menus.length))) return '';
+    let rows = BR.menuRows(r).filter(m => all || MENU_TIME.includes(m[0]) || MENU_SEASON.includes(m[0]));
+    const btn = (href, label, title) => ext(href, label, 'btn ghost menu', title);
+    // a place whose only other menus are holiday, drinks or dessert ones keeps its everyday menu first
+    if (rows.length && r.menu && !rows.some(m => MENU_TIME.includes(m[0]) || m[1] === r.menu)) rows = [['Menu', r.menu]].concat(rows);
+    const base = rows.some(m => MENU_TIME.includes(m[0])) ? '' : btn(BR.menuHref(r), 'Menu', r.menu ? 'Open the menu' : 'Find the menu');
+    if (!rows.length) return base;
+    if (rows.length === 1 && !base) return btn(safeUrl(rows[0][1]), rows[0][0] === 'Menu' ? 'Menu' : rows[0][0] + ' menu', 'Open the ' + (rows[0][0] === 'Menu' ? '' : rows[0][0] + ' ') + 'menu');
+    // beside the meal-time menus, the everyday one reads Main
+    return '<span class="menus" role="group" aria-label="Menus">' + base + '<span class="ml">Menus</span>' +
+      rows.map(m => btn(safeUrl(m[1]), m[0] === 'Menu' ? 'Main' : m[0], 'Open the ' + (m[0] === 'Menu' ? 'main' : m[0]) + ' menu')).join('') + '</span>';
+  };
 
   const KIND = { restaurant: 'Restaurant', bar: 'Bar & Lounge', cafe: 'Café & Coffee', foodhall: 'Food Hall', nightclub: 'Nightclub', dayclub: 'Dayclub' };
   const KINDS = [['restaurant', 'Restaurants'], ['bar', 'Bars & Lounges'], ['cafe', 'Cafés & Coffee'], ['foodhall', 'Food Hall & Quick Bites']];   // nightclubs and dayclubs live under Adults Only, never with the food
@@ -932,7 +949,7 @@
         st.slice(0, 8).map(o => '<li data-open="o:' + esc(o.id) + '" tabindex="0"><b>' + esc(BR.fmtDay(o.d) + (o.tm ? ' · ' + o.tm : '')) + '</b> ' + esc(o.t) + '</li>').join('') +
         (st.length > 8 ? '<li class="more">+ ' + (st.length - 8) + ' more dates in the calendar</li>' : '') + '</ul></div>' : '')(BR.onStageAt(r)) +
       guestBlock(r.g, r.tags, [].concat(r.area === 'Downtown' ? ['downtown'] : [], BR.walkable(BR.placeProp(r)) && !r.fb ? ['walk from Fontainebleau'] : [])) + '</div>' +
-      '<div class="m-side"><div class="m-sec m-links"><h5>Reserve &amp; links</h5>' + reserveBtn(r) + menuBtn(r) + (r.u ? ext(safeUrl(r.u), 'Official site', 'btn ghost') : '') +
+      '<div class="m-side"><div class="m-sec m-links"><h5>Reserve &amp; links</h5>' + reserveBtn(r) + menuBtn(r, true) + (r.u ? ext(safeUrl(r.u), 'Official site', 'btn ghost') : '') +
       mapDir(r.n, where, r.fb, BR.walkable(BR.placeProp(r))) + '<button type="button" class="btn gold" data-act="add" data-ref="r:' + esc(r.id) + '">' + icon('plus') + 'Add to itinerary</button></div>' + BR.shareBox('r:' + r.id) +
       reviews(r.n, where) +
       '<p class="fine">' + (r.ver ? 'Hours verified ' + esc(BR.fmtShort(r.ver)) + '.' : 'Hours from public listings: confirm before booking.') + ' Booking links use ' +

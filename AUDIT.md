@@ -1,11 +1,13 @@
-# BleauRadar weekly audit · 2026-12-21
+# BleauRadar weekly audit · 2026-12-24
 
-9996 events at 371 venues · 188 dining places · 84 activities · 359 links checked, 323 answered.
+10149 events at 405 venues · 188 dining places · 84 activities · 488 links checked, 454 answered.
 
-## Broken links (fix these): 0
-- none
+## Broken links (fix these): 3
+- L'Atelier de Joël Robuchon · dining (site): https://mgmgrand.mgmresorts.com/en/restaurants/latelier-joel-robuchon-french-restaurant.html ([WinError 10054] An existing connection was forcibly closed by the rem)
+- Hakkasan Restaurant · dining (site): https://mgmgrand.mgmresorts.com/en/restaurants/hakkasan.html ([WinError 10054] An existing connection was forcibly closed by the rem)
+- Buca di Beppo · dining (site): https://excalibur.mgmresorts.com/en/restaurants/buca-di-beppo.html ([WinError 10054] An existing connection was forcibly closed by the rem)
 
-## Sites that turn robots away (open each once by hand): 36
+## Sites that turn robots away (open each once by hand): 31
 - Prime Steakhouse · dining (site): https://bellagio.mgmresorts.com/en/restaurants/prime-steakhouse.html (The read operation timed out)
 - Lago by Julian Serrano · dining (site): https://bellagio.mgmresorts.com/en/restaurants/lago.html (The read operation timed out)
 - The Mayfair Supper Club · dining (site): https://bellagio.mgmresorts.com/en/restaurants/the-mayfair-supperclub.html (The read operation timed out)
@@ -13,53 +15,45 @@
 - Carbone · dining (site): https://aria.mgmresorts.com/en/restaurants/carbone.html (The read operation timed out)
 - Javier's · dining (site): https://aria.mgmresorts.com/en/restaurants/javiers.html (The read operation timed out)
 - Joël Robuchon · dining (site): https://mgmgrand.mgmresorts.com/en/restaurants/joel-robuchon-french-restaurant.html (The read operation timed out)
-- L'Atelier de Joël Robuchon · dining (site): https://mgmgrand.mgmresorts.com/en/restaurants/latelier-joel-robuchon-french-restaurant.html (The read operation timed out)
-- Hakkasan Restaurant · dining (site): https://mgmgrand.mgmresorts.com/en/restaurants/hakkasan.html (The read operation timed out)
 - Best Friend · dining (site): https://parkmgm.mgmresorts.com/en/restaurants/best-friend.html (The read operation timed out)
 - Gallagher's Steakhouse · dining (site): https://newyorknewyork.mgmresorts.com/en/restaurants/gallaghers-steakhouse.html (The read operation timed out)
 - The Chandelier · dining (site): https://cosmopolitanlasvegas.mgmresorts.com/en/nightlife/the-chandelier.html (The read operation timed out)
 - Vesper Bar · dining (site): https://cosmopolitanlasvegas.mgmresorts.com/en/nightlife/vesper.html (The read operation timed out)
 - Petrossian Bar · dining (site): https://bellagio.mgmresorts.com/en/nightlife/petrossian-bar.html (The read operation timed out)
-- The Steak House at Circus Circus · dining (site): https://www.circuscircus.com/the-steakhouse/ (The read operation timed out)
 - Scotch 80 Prime · dining (site): https://www.palms.com/dining/scotch-80-prime (403)
 - Scotch 80 Prime · dining (menu): https://www.palms.com/sites/default/files/2026-09/0926_Scotch80_Dinner_Web.pdf (403)
 - Pizza Rock · dining (site): https://pizzarocklasvegas.com/ (Remote end closed connection without response)
 - Pizza Rock · dining (menu): https://pizzarocklasvegas.com/currentmenu (Remote end closed connection without response)
 - Bardot Brasserie · dining (site): https://aria.mgmresorts.com/en/restaurants/bardot-brasserie.html (The read operation timed out)
 - The Henry · dining (site): https://cosmopolitanlasvegas.mgmresorts.com/en/restaurants/the-henry.html (The read operation timed out)
-- Holsteins Shakes & Buns · dining (site): https://www.holsteinsburgers.com/ (403)
-- Holsteins Shakes & Buns · dining (menu): https://www.holsteinsburgers.com/menu (403)
 - Public House · dining (site): https://luxor.mgmresorts.com/en/restaurants/public-house.html (The read operation timed out)
 - Backstage Deli · dining (site): https://luxor.mgmresorts.com/en/restaurants/backstage-deli.html (The read operation timed out)
 - Pyramid Café · dining (site): https://luxor.mgmresorts.com/en/restaurants/pyramid-cafe.html (The read operation timed out)
 - The Buffet at Excalibur · dining (site): https://excalibur.mgmresorts.com/en/restaurants/the-buffet.html (The read operation timed out)
-- Buca di Beppo · dining (site): https://excalibur.mgmresorts.com/en/restaurants/buca-di-beppo.html (The read operation timed out)
 - Dick's Last Resort · dining (site): https://excalibur.mgmresorts.com/en/restaurants/dicks-last-resort.html (The read operation timed out)
 - TAP Sports Bar · dining (site): https://excalibur.mgmresorts.com/en/restaurants/tap-sports-bar.html (The read operation timed out)
 - Jaleo by José Andrés · dining (site): https://cosmopolitanlasvegas.mgmresorts.com/en/restaurants/jaleo.html (The read operation timed out)
 - Gymkhana · dining (site): https://aria.mgmresorts.com/en/restaurants/gymkhana.html (The read operation timed out)
 - Swingers Crazy Golf · activity (site): https://swingers.club/us/locations/las-vegas (403)
 - Shadow Creek Golf Course · activity (site): http://shadowcreek.com (The read operation timed out)
-- Brooklyn Bowl · activity (site): https://lasvegas.brooklynbowl.com/ (429)
-- PanIQ Escape Room · activity (site): https://paniqescaperoom.com/las-vegas/en (403)
+- The Forum Shops at Caesars · activity (site): https://www.simon.com/mall/the-forum-shops-at-caesars-palace (307)
+- Las Vegas North Premium Outlets · activity (site): https://www.premiumoutlets.com/outlet/las-vegas-north (307)
+- Las Vegas South Premium Outlets · activity (site): https://www.premiumoutlets.com/outlet/las-vegas-south (307)
 
-## Restaurants with no menu button: 45
+## Restaurants with no menu button: 40
 - Ace King BBQ · W. Flamingo Rd
 - Bacchanal Buffet · Caesars Palace
 - Bardot Brasserie · ARIA
 - Bavette's Steakhouse & Bar · Park MGM
 - Best Friend · Park MGM
-- Border Grill · Mandalay Bay
 - Buca di Beppo · Excalibur
 - COTE Korean Steakhouse · The Venetian · Restaurant Row
 - CUT by Wolfgang Puck · The Palazzo
 - Café Americano · Caesars Palace
 - Café Belle Madeleine · Paris Las Vegas
-- Carbone Riviera · Bellagio
 - Dick's Last Resort · Excalibur
 - Eataly · Park MGM
 - Famous Foods Street Eats · Resorts World
-- Feng Dan · Fontainebleau
 - GIADA · Vanderpump Hotel (formerly The Cromwell)
 - Gallagher's Steakhouse · New York-New York
 - Gordon Ramsay Burger · Flamingo
@@ -81,13 +75,11 @@
 - Sanga · Spring Valley
 - Secret Pizza · The Cosmopolitan
 - Spago · Bellagio
-- StripSteak · Mandalay Bay
 - The Buffet at Wynn · Wynn Las Vegas
 - The Egg & I · Off-Strip
 - Vic & Anthony's Steakhouse · Golden Nugget (Downtown)
 - Wicked Spoon · The Cosmopolitan
 - Win Kee HK BBQ & Noodle · Southwest Marketplace · S. Rainbow Blvd
-- Yardbird Table & Bar · The Venetian
 - é by José Andrés · The Cosmopolitan
 
 ## Places with no website: 31
@@ -126,10 +118,12 @@
 ## Places with a thin description: 0
 - none
 
-## Sources that brought nothing on the last run: 1
-- left out by the word list
+## Sources that brought nothing on the last run: 2
+- Fontainebleau calendar
+- fb offers
 
-## Bot errors on the last run: 2
+## Bot errors on the last run: 3
+- Fontainebleau calendar: HTTP Error 404: Not Found
 - LIV Las Vegas: HTTP Error 403: Forbidden
 - Club calendars: HTTP Error 403: Forbidden
 

@@ -151,7 +151,7 @@
       const r = BR.dinById.get(id); if (!r) return '';
       const rs = resUrl(r);
       return lines([r.n + ((r.cuisine || []).length ? ' · ' + r.cuisine.join(', ') : '') + (r.price ? ' · ' + r.price : ''), placeWhere(r), r.hrs ? 'Hours: ' + r.hrs : '',
-        r.menu ? 'Menu: ' + BR.safeUrl(r.menu) : '', rs ? 'Reservations: ' + rs : '', r.u ? 'Website: ' + BR.safeUrl(r.u) : '',
+        (m => m.length ? m.map(x => (x[0] === 'Menu' ? 'Menu' : x[0] + ' menu') + ': ' + BR.safeUrl(x[1])).join('\n') : r.menu ? 'Menu: ' + BR.safeUrl(r.menu) : '')(BR.menuRows ? BR.menuRows(r) : []), rs ? 'Reservations: ' + rs : '', r.u ? 'Website: ' + BR.safeUrl(r.u) : '',
         dirLine(r.n, r.h && r.h !== r.n ? r.h : '', r.fb, BR.walkable(BR.placeProp(r))), '', sig()]);
     }
     return '';

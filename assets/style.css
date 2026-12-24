@@ -488,6 +488,11 @@ button.b-tag:hover { border-color: var(--gold-line); color: var(--navy); backgro
 .btn.vc { background: #fff; border-color: var(--navy-3); color: var(--navy-3); }
 .btn.vc:hover { background: var(--blue-soft); filter: none; }
 .btn.menu { border-color: var(--gold-line); color: #5B4E22; }
+.menus { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.menus .ml { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 2px 0 2px; }
+.menus .btn { padding: 0 9px; }
+.card.fb .menus .ml { color: var(--gold-light); }
+.m-links .menus { flex-basis: 100%; }
 .card.fb .btn.vc { background: transparent; border-color: rgba(205, 186, 130, .45); color: #E9EDF5; }
 .fchip { font: inherit; font-size: 12px; font-weight: 700; background: var(--blue-soft); color: var(--blue); border: 1px solid transparent; border-radius: 12px; padding: 2px 10px; cursor: pointer; }
 .gchips.tags .fchip { background: var(--grey); color: var(--ink-2); font-weight: 600; }
