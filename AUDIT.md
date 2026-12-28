@@ -1,13 +1,30 @@
-# BleauRadar weekly audit · 2026-12-24
+# BleauRadar weekly audit · 2026-12-28
 
-10149 events at 405 venues · 188 dining places · 84 activities · 488 links checked, 454 answered.
+10404 events at 382 venues · 188 dining places · 84 activities · 477 links checked, 415 answered.
 
-## Broken links (fix these): 3
-- L'Atelier de Joël Robuchon · dining (site): https://mgmgrand.mgmresorts.com/en/restaurants/latelier-joel-robuchon-french-restaurant.html ([WinError 10054] An existing connection was forcibly closed by the rem)
-- Hakkasan Restaurant · dining (site): https://mgmgrand.mgmresorts.com/en/restaurants/hakkasan.html ([WinError 10054] An existing connection was forcibly closed by the rem)
-- Buca di Beppo · dining (site): https://excalibur.mgmresorts.com/en/restaurants/buca-di-beppo.html ([WinError 10054] An existing connection was forcibly closed by the rem)
+## Broken links (fix these): 0
+- none
 
-## Sites that turn robots away (open each once by hand): 31
+## Sites that turn robots away (open each once by hand): 62
+- Roadside Taco · dining (site): https://www.fontainebleaulasvegas.com/dining/restaurants/roadside-taco/ (429)
+- Roadside Taco · dining (menu): https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/12/V18-FNB-064-ROADSIDE-TACO-Website-111226-1.pdf (429)
+- Cymbiotika · dining (site): https://www.fontainebleaulasvegas.com/dining/restaurants/cymbiotika/ (429)
+- Cymbiotika · dining (menu): https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/12/V12_FNB-0381-Cymbiotika-Wellness-Bar-Menu_WEBSITE-1.pdf (429)
+- Azul · dining (site): https://www.fontainebleaulasvegas.com/nightlife/azul/ (429)
+- Azul · dining (menu): https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/11/Azul_Menu_02282025.pdf (429)
+- Bleau Bar · dining (site): https://www.fontainebleaulasvegas.com/nightlife/bleau-bar/ (429)
+- Bleau Bar · dining (menu): https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/11/V10_FNB-0143-Bleau-Bar-Website.pdf (429)
+- Collins · dining (site): https://www.fontainebleaulasvegas.com/nightlife/collins/ (429)
+- Collins · dining (menu): https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/12/v9_FNB-0142-Collins-Menu-Website_20260907-2.pdf (429)
+- Nowhere · dining (site): https://www.fontainebleaulasvegas.com/nightlife/nowhere/ (429)
+- Nowhere · dining (menu): https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/11/Nowhere_Cocktails_02192025.pdf (429)
+- Solo Lounge · dining (site): https://www.fontainebleaulasvegas.com/nightlife/solo/ (429)
+- Solo Lounge · dining (menu): https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/11/Solo_Menu_10092025.pdf (429)
+- Après · dining (site): https://www.fontainebleaulasvegas.com/nightlife/apres/ (429)
+- FB Slims · dining (site): https://www.fontainebleaulasvegas.com/nightlife/fb-slims/ (429)
+- Bleau Isle · dining (site): https://www.fontainebleaulasvegas.com/nightlife/bleau-isle/ (429)
+- LIV Las Vegas · dining (site): https://www.fontainebleaulasvegas.com/nightlife/liv/ (429)
+- LIV Beach · dining (site): https://www.fontainebleaulasvegas.com/nightlife/liv-beach/ (429)
 - Prime Steakhouse · dining (site): https://bellagio.mgmresorts.com/en/restaurants/prime-steakhouse.html (The read operation timed out)
 - Lago by Julian Serrano · dining (site): https://bellagio.mgmresorts.com/en/restaurants/lago.html (The read operation timed out)
 - The Mayfair Supper Club · dining (site): https://bellagio.mgmresorts.com/en/restaurants/the-mayfair-supperclub.html (The read operation timed out)
@@ -15,6 +32,8 @@
 - Carbone · dining (site): https://aria.mgmresorts.com/en/restaurants/carbone.html (The read operation timed out)
 - Javier's · dining (site): https://aria.mgmresorts.com/en/restaurants/javiers.html (The read operation timed out)
 - Joël Robuchon · dining (site): https://mgmgrand.mgmresorts.com/en/restaurants/joel-robuchon-french-restaurant.html (The read operation timed out)
+- L'Atelier de Joël Robuchon · dining (site): https://mgmgrand.mgmresorts.com/en/restaurants/latelier-joel-robuchon-french-restaurant.html (The read operation timed out)
+- Hakkasan Restaurant · dining (site): https://mgmgrand.mgmresorts.com/en/restaurants/hakkasan.html (The read operation timed out)
 - Best Friend · dining (site): https://parkmgm.mgmresorts.com/en/restaurants/best-friend.html (The read operation timed out)
 - Gallagher's Steakhouse · dining (site): https://newyorknewyork.mgmresorts.com/en/restaurants/gallaghers-steakhouse.html (The read operation timed out)
 - The Chandelier · dining (site): https://cosmopolitanlasvegas.mgmresorts.com/en/nightlife/the-chandelier.html (The read operation timed out)
@@ -26,19 +45,29 @@
 - Pizza Rock · dining (menu): https://pizzarocklasvegas.com/currentmenu (Remote end closed connection without response)
 - Bardot Brasserie · dining (site): https://aria.mgmresorts.com/en/restaurants/bardot-brasserie.html (The read operation timed out)
 - The Henry · dining (site): https://cosmopolitanlasvegas.mgmresorts.com/en/restaurants/the-henry.html (The read operation timed out)
+- Holsteins Shakes & Buns · dining (site): https://www.holsteinsburgers.com/ (403)
+- Holsteins Shakes & Buns · dining (menu); Holsteins Shakes & Buns · dining (menu menu): https://www.holsteinsburgers.com/menu (403)
+- Holsteins Shakes & Buns · dining (brunch menu): https://www.holsteinsburgers.com/menus/brunch?location=las-vegas (403)
+- Holsteins Shakes & Buns · dining (happy hour menu): https://www.holsteinsburgers.com/menus/happy-hour?location=las-vegas (403)
+- Holsteins Shakes & Buns · dining (dessert menu): https://www.holsteinsburgers.com/menus/dessert?location=las-vegas (403)
+- Holsteins Shakes & Buns · dining (drinks menu): https://www.holsteinsburgers.com/menus/beer?location=las-vegas (403)
+- Holsteins Shakes & Buns · dining (kids menu): https://www.holsteinsburgers.com/menus/kids-menu?location=las-vegas (403)
 - Public House · dining (site): https://luxor.mgmresorts.com/en/restaurants/public-house.html (The read operation timed out)
 - Backstage Deli · dining (site): https://luxor.mgmresorts.com/en/restaurants/backstage-deli.html (The read operation timed out)
 - Pyramid Café · dining (site): https://luxor.mgmresorts.com/en/restaurants/pyramid-cafe.html (The read operation timed out)
 - The Buffet at Excalibur · dining (site): https://excalibur.mgmresorts.com/en/restaurants/the-buffet.html (The read operation timed out)
+- Buca di Beppo · dining (site): https://excalibur.mgmresorts.com/en/restaurants/buca-di-beppo.html (The read operation timed out)
 - Dick's Last Resort · dining (site): https://excalibur.mgmresorts.com/en/restaurants/dicks-last-resort.html (The read operation timed out)
 - TAP Sports Bar · dining (site): https://excalibur.mgmresorts.com/en/restaurants/tap-sports-bar.html (The read operation timed out)
 - Jaleo by José Andrés · dining (site): https://cosmopolitanlasvegas.mgmresorts.com/en/restaurants/jaleo.html (The read operation timed out)
 - Gymkhana · dining (site): https://aria.mgmresorts.com/en/restaurants/gymkhana.html (The read operation timed out)
 - Swingers Crazy Golf · activity (site): https://swingers.club/us/locations/las-vegas (403)
 - Shadow Creek Golf Course · activity (site): http://shadowcreek.com (The read operation timed out)
+- Brooklyn Bowl · activity (site): https://lasvegas.brooklynbowl.com/ (429)
 - The Forum Shops at Caesars · activity (site): https://www.simon.com/mall/the-forum-shops-at-caesars-palace (307)
 - Las Vegas North Premium Outlets · activity (site): https://www.premiumoutlets.com/outlet/las-vegas-north (307)
 - Las Vegas South Premium Outlets · activity (site): https://www.premiumoutlets.com/outlet/las-vegas-south (307)
+- PanIQ Escape Room · activity (site): https://paniqescaperoom.com/las-vegas/en (403)
 
 ## Restaurants with no menu button: 40
 - Ace King BBQ · W. Flamingo Rd

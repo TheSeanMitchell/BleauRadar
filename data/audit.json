@@ -1,38 +1,149 @@
 {
- "at": "2026-12-24",
+ "at": "2026-12-28",
  "seconds": 133,
  "counts": {
-  "events": 10149,
-  "venues": 405,
+  "events": 10404,
+  "venues": 382,
   "dining": 188,
   "attractions": 84,
-  "links_checked": 488,
-  "ok": 454
+  "links_checked": 477,
+  "ok": 415
  },
- "broken": [
-  {
-   "url": "https://mgmgrand.mgmresorts.com/en/restaurants/latelier-joel-robuchon-french-restaurant.html",
-   "why": "[WinError 10054] An existing connection was forcibly closed by the rem",
-   "used_by": [
-    "L'Atelier de Joël Robuchon · dining (site)"
-   ]
-  },
-  {
-   "url": "https://mgmgrand.mgmresorts.com/en/restaurants/hakkasan.html",
-   "why": "[WinError 10054] An existing connection was forcibly closed by the rem",
-   "used_by": [
-    "Hakkasan Restaurant · dining (site)"
-   ]
-  },
-  {
-   "url": "https://excalibur.mgmresorts.com/en/restaurants/buca-di-beppo.html",
-   "why": "[WinError 10054] An existing connection was forcibly closed by the rem",
-   "used_by": [
-    "Buca di Beppo · dining (site)"
-   ]
-  }
- ],
+ "broken": [],
  "blocked": [
+  {
+   "url": "https://www.fontainebleaulasvegas.com/dining/restaurants/roadside-taco/",
+   "why": "429",
+   "used_by": [
+    "Roadside Taco · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/12/V18-FNB-064-ROADSIDE-TACO-Website-111226-1.pdf",
+   "why": "429",
+   "used_by": [
+    "Roadside Taco · dining (menu)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/dining/restaurants/cymbiotika/",
+   "why": "429",
+   "used_by": [
+    "Cymbiotika · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/12/V12_FNB-0381-Cymbiotika-Wellness-Bar-Menu_WEBSITE-1.pdf",
+   "why": "429",
+   "used_by": [
+    "Cymbiotika · dining (menu)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/nightlife/azul/",
+   "why": "429",
+   "used_by": [
+    "Azul · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/11/Azul_Menu_02282025.pdf",
+   "why": "429",
+   "used_by": [
+    "Azul · dining (menu)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/nightlife/bleau-bar/",
+   "why": "429",
+   "used_by": [
+    "Bleau Bar · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/11/V10_FNB-0143-Bleau-Bar-Website.pdf",
+   "why": "429",
+   "used_by": [
+    "Bleau Bar · dining (menu)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/nightlife/collins/",
+   "why": "429",
+   "used_by": [
+    "Collins · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/12/v9_FNB-0142-Collins-Menu-Website_20260907-2.pdf",
+   "why": "429",
+   "used_by": [
+    "Collins · dining (menu)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/nightlife/nowhere/",
+   "why": "429",
+   "used_by": [
+    "Nowhere · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/11/Nowhere_Cocktails_02192025.pdf",
+   "why": "429",
+   "used_by": [
+    "Nowhere · dining (menu)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/nightlife/solo/",
+   "why": "429",
+   "used_by": [
+    "Solo Lounge · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/wp-content/uploads/2026/11/Solo_Menu_10092025.pdf",
+   "why": "429",
+   "used_by": [
+    "Solo Lounge · dining (menu)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/nightlife/apres/",
+   "why": "429",
+   "used_by": [
+    "Après · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/nightlife/fb-slims/",
+   "why": "429",
+   "used_by": [
+    "FB Slims · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/nightlife/bleau-isle/",
+   "why": "429",
+   "used_by": [
+    "Bleau Isle · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/nightlife/liv/",
+   "why": "429",
+   "used_by": [
+    "LIV Las Vegas · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.fontainebleaulasvegas.com/nightlife/liv-beach/",
+   "why": "429",
+   "used_by": [
+    "LIV Beach · dining (site)"
+   ]
+  },
   {
    "url": "https://bellagio.mgmresorts.com/en/restaurants/prime-steakhouse.html",
    "why": "The read operation timed out",
@@ -80,6 +191,20 @@
    "why": "The read operation timed out",
    "used_by": [
     "Joël Robuchon · dining (site)"
+   ]
+  },
+  {
+   "url": "https://mgmgrand.mgmresorts.com/en/restaurants/latelier-joel-robuchon-french-restaurant.html",
+   "why": "The read operation timed out",
+   "used_by": [
+    "L'Atelier de Joël Robuchon · dining (site)"
+   ]
+  },
+  {
+   "url": "https://mgmgrand.mgmresorts.com/en/restaurants/hakkasan.html",
+   "why": "The read operation timed out",
+   "used_by": [
+    "Hakkasan Restaurant · dining (site)"
    ]
   },
   {
@@ -160,6 +285,56 @@
    ]
   },
   {
+   "url": "https://www.holsteinsburgers.com/",
+   "why": "403",
+   "used_by": [
+    "Holsteins Shakes & Buns · dining (site)"
+   ]
+  },
+  {
+   "url": "https://www.holsteinsburgers.com/menu",
+   "why": "403",
+   "used_by": [
+    "Holsteins Shakes & Buns · dining (menu)",
+    "Holsteins Shakes & Buns · dining (menu menu)"
+   ]
+  },
+  {
+   "url": "https://www.holsteinsburgers.com/menus/brunch?location=las-vegas",
+   "why": "403",
+   "used_by": [
+    "Holsteins Shakes & Buns · dining (brunch menu)"
+   ]
+  },
+  {
+   "url": "https://www.holsteinsburgers.com/menus/happy-hour?location=las-vegas",
+   "why": "403",
+   "used_by": [
+    "Holsteins Shakes & Buns · dining (happy hour menu)"
+   ]
+  },
+  {
+   "url": "https://www.holsteinsburgers.com/menus/dessert?location=las-vegas",
+   "why": "403",
+   "used_by": [
+    "Holsteins Shakes & Buns · dining (dessert menu)"
+   ]
+  },
+  {
+   "url": "https://www.holsteinsburgers.com/menus/beer?location=las-vegas",
+   "why": "403",
+   "used_by": [
+    "Holsteins Shakes & Buns · dining (drinks menu)"
+   ]
+  },
+  {
+   "url": "https://www.holsteinsburgers.com/menus/kids-menu?location=las-vegas",
+   "why": "403",
+   "used_by": [
+    "Holsteins Shakes & Buns · dining (kids menu)"
+   ]
+  },
+  {
    "url": "https://luxor.mgmresorts.com/en/restaurants/public-house.html",
    "why": "The read operation timed out",
    "used_by": [
@@ -185,6 +360,13 @@
    "why": "The read operation timed out",
    "used_by": [
     "The Buffet at Excalibur · dining (site)"
+   ]
+  },
+  {
+   "url": "https://excalibur.mgmresorts.com/en/restaurants/buca-di-beppo.html",
+   "why": "The read operation timed out",
+   "used_by": [
+    "Buca di Beppo · dining (site)"
    ]
   },
   {
@@ -230,6 +412,13 @@
    ]
   },
   {
+   "url": "https://lasvegas.brooklynbowl.com/",
+   "why": "429",
+   "used_by": [
+    "Brooklyn Bowl · activity (site)"
+   ]
+  },
+  {
    "url": "https://www.simon.com/mall/the-forum-shops-at-caesars-palace",
    "why": "307",
    "used_by": [
@@ -248,6 +437,13 @@
    "why": "307",
    "used_by": [
     "Las Vegas South Premium Outlets · activity (site)"
+   ]
+  },
+  {
+   "url": "https://paniqescaperoom.com/las-vegas/en",
+   "why": "403",
+   "used_by": [
+    "PanIQ Escape Room · activity (site)"
    ]
   }
  ],
